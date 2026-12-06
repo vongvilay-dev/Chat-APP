@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html>
 <head>
@@ -229,13 +230,34 @@
     .tool-btn.active-typing { background: #0084ff; color: #fff; font-weight: 700; }
 
     .no-screenshot-shield {
-      -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none; -webkit-touch-callout: none;
+      -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none;
+      -webkit-touch-callout: none; -webkit-user-drag: none;
     }
-    .privacy-blur-active .messages, .privacy-blur-active .sidebar { filter: blur(14px); transition: filter 0.12s ease; }
+    .no-screenshot-shield img, .no-screenshot-shield a {
+      -webkit-user-drag: none; -webkit-touch-callout: none;
+    }
+    .privacy-blur-active .messages, .privacy-blur-active .sidebar { filter: blur(16px); transition: filter 0.1s ease; }
     .online-duration-pill { font-size: 11px; color: #15803d; background: #dcfce7; padding: 2px 7px; border-radius: 999px; font-weight: 600; white-space: nowrap; }
     .friend-online-dur { font-size: 10.5px; color: #16a34a; font-weight: 600; flex-shrink: 0; }
     .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; padding: 12px; z-index: 99; }
     .modal-card { background: #fff; padding: 20px; border-radius: 12px; width: 100%; max-width: 420px; color: #1c1e21; }
+
+    @media print {
+      body * { visibility: hidden !important; }
+      body::after {
+        content: "ບໍ່ອະນຸຍາດໃຫ້ພິມ ຫຼື ບັນທຶກໜ້າຈໍຂໍ້ຄວາມແຊັດ";
+        visibility: visible !important;
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        font-weight: 700;
+        color: #111827;
+        background: #ffffff;
+      }
+    }
   </style>
 </head>
 <body>
@@ -358,6 +380,11 @@
         <label style="display:flex;align-items:center;gap:8px;margin:10px 0;cursor:pointer;">
           <input type="checkbox" id="privAllowLocation" />
           <span>ອະນຸຍາດໃຫ້ສົ່ງໂລເຄຊັນຂອງຂ້ອຍ</span>
+        </label>
+
+        <label style="display:flex;align-items:center;gap:8px;margin:10px 0;cursor:pointer;">
+          <input type="checkbox" id="privAntiScreenshot" checked />
+          <span>🛡️ ເປີດລະບົບປ້ອງກັນ ແລະ ເບລີ່ໜ້າຈໍເມື່ອແຄັບ/ອອກຈາກໜ້າ</span>
         </label>
 
         <div style="margin:12px 0;">
@@ -497,6 +524,7 @@
     var THEME_KEY = 'CHAT_APP_THEME_PREF';
     var REACTIONS_KEY = 'CHAT_APP_REACTIONS';
     var DIRECT_PRIV_KEY = 'CHAT_APP_DIRECT_PRIVACY_1_1';
+    var ANTI_SCREENSHOT_KEY = 'CHAT_APP_ANTI_SCREENSHOT';
     var REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '😢'];
 
     var isRegisterMode = false;
@@ -505,6 +533,13 @@
     var pollTimer = null;
     var localFallbackMessages = {};
     var editingMsgId = null;
+
+    var antiScreenshotEnabled = (function () {
+      try {
+        var v = localStorage.getItem(ANTI_SCREENSHOT_KEY);
+        return v === null ? true : (v === '1' || v === 'true');
+      } catch (e) { return true; }
+    })();
 
     function isDirectRoomTarget(target) {
       if (!target || !target.id) return false;
@@ -936,42 +971,115 @@
       }
     }
 
+    function setAntiScreenshotEnabled(enabled) {
+      antiScreenshotEnabled = !!enabled;
+      try { localStorage.setItem(ANTI_SCREENSHOT_KEY, antiScreenshotEnabled ? '1' : '0'); } catch (e) {}
+      var appEl = document.getElementById('appView');
+      if (!appEl) return;
+      if (antiScreenshotEnabled) {
+        appEl.classList.add('no-screenshot-shield');
+      } else {
+        appEl.classList.remove('no-screenshot-shield');
+        appEl.classList.remove('privacy-blur-active');
+      }
+    }
+
     function triggerAntiScreenshotMask(reasonText) {
+      if (!antiScreenshotEnabled) return;
       var appEl = document.getElementById('appView');
       if (appEl) appEl.classList.add('privacy-blur-active');
       if (reasonText) {
-        showInAppOverlayAlert('🛡️ ປ້ອງກັນການແຄັບໜ້າຈໍ', reasonText, currentTarget && currentTarget.id, currentTarget && currentTarget.name);
+        showInAppOverlayAlert(
+          '🛡️ ປ້ອງກັນການແຄັບໜ້າຈໍ',
+          reasonText,
+          currentTarget && currentTarget.id,
+          currentTarget && currentTarget.name
+        );
       }
       if (screenshotGuardTimer) clearTimeout(screenshotGuardTimer);
       screenshotGuardTimer = setTimeout(function () {
-        if (appEl) appEl.classList.remove('privacy-blur-active');
-      }, 2200);
+        if (appEl && !document.hidden) appEl.classList.remove('privacy-blur-active');
+      }, 2500);
     }
 
     function installScreenshotProtection() {
-      document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-      document.addEventListener('copy', function (e) { e.preventDefault(); });
-      document.addEventListener('cut', function (e) { e.preventDefault(); });
-      document.addEventListener('dragstart', function (e) { e.preventDefault(); });
+      setAntiScreenshotEnabled(antiScreenshotEnabled);
+
+      document.addEventListener('contextmenu', function (e) {
+        if (!antiScreenshotEnabled) return;
+        e.preventDefault();
+      });
+      document.addEventListener('copy', function (e) {
+        if (!antiScreenshotEnabled) return;
+        e.preventDefault();
+      });
+      document.addEventListener('cut', function (e) {
+        if (!antiScreenshotEnabled) return;
+        e.preventDefault();
+      });
+      document.addEventListener('dragstart', function (e) {
+        if (!antiScreenshotEnabled) return;
+        e.preventDefault();
+      });
+      document.addEventListener('selectstart', function (e) {
+        if (!antiScreenshotEnabled) return;
+        var tag = (e.target && e.target.tagName || '').toUpperCase();
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        e.preventDefault();
+      });
+
       document.addEventListener('keydown', function (e) {
+        if (!antiScreenshotEnabled) return;
         var key = (e.key || '').toLowerCase();
-        var isPrintScreen = (key === 'printscreen');
+        var code = (e.code || '').toLowerCase();
+        var isPrintScreen = (key === 'printscreen' || code === 'printscreen');
         var isWinSnip = (e.metaKey && e.shiftKey && (key === 's' || key === '3' || key === '4' || key === '5'));
         var isCtrlShiftS = ((e.ctrlKey || e.metaKey) && e.shiftKey && key === 's');
-        if (isPrintScreen || isWinSnip || isCtrlShiftS) {
+        var isMacCapture = (e.metaKey && e.ctrlKey && (key === 'q' || key === 's'));
+
+        if (isPrintScreen || isWinSnip || isCtrlShiftS || isMacCapture) {
           e.preventDefault();
           triggerAntiScreenshotMask('ລະບົບບໍ່ອະນຸຍາດໃຫ້ແຄັບໜ້າຈໍຂໍ້ຄວາມແຊັດ');
         }
       });
+
+      window.addEventListener('keyup', function (e) {
+        if (!antiScreenshotEnabled) return;
+        var key = (e.key || '').toLowerCase();
+        var code = (e.code || '').toLowerCase();
+        if (key === 'printscreen' || code === 'printscreen') {
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText('').catch(function () {});
+            }
+          } catch (err) {}
+          triggerAntiScreenshotMask('ກວດພົບການກົດປຸ່ມແຄັບໜ້າຈໍ');
+        }
+      });
+
       document.addEventListener('visibilitychange', function () {
+        if (!antiScreenshotEnabled) return;
+        var appEl = document.getElementById('appView');
+        if (!appEl) return;
         if (document.hidden) {
-          var appEl = document.getElementById('appView');
-          if (appEl) appEl.classList.add('privacy-blur-active');
+          appEl.classList.add('privacy-blur-active');
         } else {
-          var appEl2 = document.getElementById('appView');
-          if (appEl2) {
-            setTimeout(function () { appEl2.classList.remove('privacy-blur-active'); }, 350);
-          }
+          setTimeout(function () {
+            if (!document.hidden) appEl.classList.remove('privacy-blur-active');
+          }, 350);
+        }
+      });
+
+      window.addEventListener('blur', function () {
+        if (!antiScreenshotEnabled) return;
+        var appEl = document.getElementById('appView');
+        if (appEl && currentUser) appEl.classList.add('privacy-blur-active');
+      });
+
+      window.addEventListener('focus', function () {
+        var appEl = document.getElementById('appView');
+        if (appEl) {
+          setTimeout(function () { appEl.classList.remove('privacy-blur-active'); }, 250);
         }
       });
     }
@@ -1201,6 +1309,7 @@
       appEl.style.display = 'block';
       appEl.classList.remove('chat-mode');
       appEl.classList.add('list-mode');
+      setAntiScreenshotEnabled(antiScreenshotEnabled);
 
       document.getElementById('myName').textContent = user.displayName;
       renderMyAvatar(user.avatarUrl);
@@ -1724,9 +1833,9 @@
       box.innerHTML = '';
       var reactionsMap = loadReactionsMap();
       var nowMs = Date.now();
+      var isDirectRoom = isDirectRoomTarget(currentTarget);
       var hideRead = isDirectRoom && getDirectPrivacyLocal(currentUser.id, currentTarget.id).hideReadReceipts;
 
-      var isDirectRoom = isDirectRoomTarget(currentTarget);
       (msgs || []).forEach(function (m, idx) {
         if (isDirectRoom && m.expiresAt) {
           var expMs = new Date(m.expiresAt).getTime();
@@ -1929,10 +2038,17 @@
 
     function openPrivacyModal() {
       if (!currentUser) return;
+      var antiChk = document.getElementById('privAntiScreenshot');
+      if (antiChk) antiChk.checked = antiScreenshotEnabled;
+
       google.script.run.withSuccessHandler(function (s) {
         document.getElementById('privAllowSearch').checked = !!(s && s.allowSearch);
         document.getElementById('privAllowLocation').checked = !!(s && s.allowLocation);
         document.getElementById('privDmPolicy').value = (s && s.dmPolicy) || 'everyone';
+        if (antiChk && s && typeof s.antiScreenshot === 'boolean') {
+          antiChk.checked = s.antiScreenshot;
+          setAntiScreenshotEnabled(s.antiScreenshot);
+        }
         document.getElementById('privacyModal').style.display = 'flex';
       }).getPrivacySettings(currentUser.id);
     }
@@ -1943,14 +2059,21 @@
 
     function savePrivacy() {
       if (!currentUser) return;
+      var antiChk = document.getElementById('privAntiScreenshot');
+      var antiVal = antiChk ? !!antiChk.checked : antiScreenshotEnabled;
+      setAntiScreenshotEnabled(antiVal);
+
       var payload = {
         allowSearch: document.getElementById('privAllowSearch').checked,
         allowLocation: document.getElementById('privAllowLocation').checked,
-        dmPolicy: document.getElementById('privDmPolicy').value
+        dmPolicy: document.getElementById('privDmPolicy').value,
+        antiScreenshot: antiVal
       };
       google.script.run.withSuccessHandler(function (res) {
         alert((res && res.message) || 'ບັນທຶກແລ້ວ');
         if (res && res.ok) closePrivacyModal();
+      }).withFailureHandler(function () {
+        closePrivacyModal();
       }).savePrivacySettings(currentUser.id, payload);
     }
 
@@ -2018,7 +2141,7 @@
         sendTextMessage();
       }
     });
-    
+
     var mediaRecorderRef = null;
     var audioChunksRef = [];
     var isRecordingVoice = false;
