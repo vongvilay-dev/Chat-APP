@@ -2320,6 +2320,9 @@
       var savedUser = loadSession();
       if (savedUser && savedUser.id) enterApp(savedUser);
     })();
+    if (window.AndroidPrivacy && typeof window.AndroidPrivacy.setSecureScreen === 'function') {
+  window.AndroidPrivacy.setSecureScreen(!!antiVal);
+}
   </script>
 </body>
 </html>
