@@ -1,1 +1,2134 @@
 
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Web Chat Apps Script - 1/1 Privacy</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    html, body { margin: 0; padding: 0; height: 100%; background: #f0f2f5; color: #1c1e21; }
+
+    .auth-box {
+      max-width: 420px; margin: 64px auto; background: #fff; padding: 28px;
+      border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+    }
+    .auth-box h2 { margin-top: 0; text-align: center; }
+    .auth-box input {
+      width: 100%; padding: 10px 12px; margin: 8px 0;
+      border: 1px solid #ccd0d5; border-radius: 8px; font-size: 14px;
+    }
+    .btn {
+      width: 100%; padding: 10px 12px; border: none; border-radius: 8px;
+      background: #0084ff; color: #fff; font-weight: 600; cursor: pointer; font-size: 14px;
+    }
+    .btn:hover { background: #0073e6; }
+    .btn-secondary { background: #e4e6eb; color: #050505; margin-top: 8px; }
+    .btn-secondary:hover { background: #d8dadf; }
+
+    .app { display: none; height: 100dvh; width: 100vw; overflow: hidden; }
+    .app.list-mode .sidebar { display: flex; width: 100%; height: 100dvh; border-right: none; }
+    .app.list-mode .chat-area { display: none; }
+    .app.chat-mode .sidebar { display: none; }
+    .app.chat-mode .chat-area { display: flex; width: 100vw; height: 100dvh; }
+    .sidebar { background: #fff; display: flex; flex-direction: column; width: 100%; height: 100dvh; }
+
+    .back-bar {
+      background: rgba(255, 255, 255, 0.96);
+      padding: 10px 14px;
+      border-bottom: 1px solid #ddd;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .back-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .back-bar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .back-btn {
+      border: none;
+      background: #0084ff;
+      color: #fff;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 13.5px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .back-btn:hover { background: #0073e6; }
+    .room-priv-btn {
+      border: 1px solid #bfdbfe;
+      background: #eff6ff;
+      color: #1d4ed8;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .room-priv-btn:hover { background: #dbeafe; }
+    .theme-select-top {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid #ccd0d5;
+      background: #fff;
+      color: #1c1e21;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .chat-area.theme-dark .back-bar {
+      background: rgba(31, 41, 55, 0.96);
+      border-color: #374151;
+      color: #f9fafb;
+    }
+    .chat-area.theme-dark .room-priv-btn {
+      background: #1e3a8a;
+      color: #dbeafe;
+      border-color: #3b82f6;
+    }
+    .chat-area.theme-dark .theme-select-top {
+      background: #374151;
+      color: #f9fafb;
+      border-color: #4b5563;
+    }
+
+    .me-bar {
+      padding: 12px 14px; border-bottom: 1px solid #eee;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .badge { font-size: 11px; padding: 2px 6px; border-radius: 6px; background: #e7f3ff; color: #0084ff; font-weight: 700; }
+    .badge.admin { background: #fff0f0; color: #d93025; }
+
+    .search-box { padding: 10px; border-bottom: 1px solid #eee; }
+    .search-box input { width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 20px; font-size: 13px; }
+    #searchResults { max-height: 150px; overflow-y: auto; }
+
+    .list-section { overflow-y: auto; flex: 1; padding: 8px; }
+    .list-title { font-size: 12px; color: #65676b; font-weight: 700; margin: 8px 6px 4px; }
+    .user-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px; border-radius: 8px; cursor: pointer; gap: 6px;
+    }
+    .user-item:hover, .user-item.active { background: #f0f2f5; }
+    .user-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .user-left span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+    .avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+    .status-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .status-online { background: #22c55e; }
+    .status-offline { background: #9ca3af; }
+    .add-btn { border: none; background: #e7f3ff; color: #0084ff; border-radius: 6px; padding: 4px 8px; cursor: pointer; font-size: 12px; flex-shrink: 0; }
+
+    .chat-area {
+      display: flex; flex-direction: column; height: 100%; background: #f5f7fb;
+      background-size: cover; background-position: center; background-repeat: no-repeat;
+    }
+    .chat-area.theme-ocean { background-color: #e0f2fe; }
+    .chat-area.theme-ocean .msg.mine { background: #0284c7; }
+    .chat-area.theme-sunset { background-color: #fff1f2; }
+    .chat-area.theme-sunset .msg.mine { background: #e11d48; }
+    .chat-area.theme-mint { background-color: #dcfce7; }
+    .chat-area.theme-mint .msg.mine { background: #059669; }
+    .chat-area.theme-dark { background-color: #111827; color: #f9fafb; }
+    .chat-area.theme-dark .composer { background: rgba(31, 41, 55, 0.94); border-color: #374151; color: #f9fafb; }
+    .chat-area.theme-dark .msg { background: rgba(55, 65, 81, 0.95); color: #f9fafb; }
+    .chat-area.theme-dark .msg.mine { background: #2563eb; color: #fff; }
+    .chat-area.theme-dark .input-row input[type="text"] { background: #111827; color: #fff; border-color: #4b5563; }
+    .chat-area.theme-dark .tool-btn { background: #374151; color: #f9fafb; }
+
+    .messages {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .msg {
+      max-width: 76%; padding: 10px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.08); font-size: 14px; line-height: 1.4; word-break: break-word;
+    }
+    .msg.mine { align-self: flex-end; background: #0084ff; color: #fff; }
+    .msg-meta { font-size: 11px; opacity: 0.78; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .msg-actions-inline { display: inline-flex; align-items: center; gap: 6px; }
+    .msg-footer { font-size: 10.5px; opacity: 0.85; margin-top: 5px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .msg img.chat-img { max-width: 260px; max-height: 260px; border-radius: 10px; display: block; margin-top: 4px; }
+    .msg img.sticker-img { width: 84px; height: 84px; display: block; }
+    .del-btn { border: none; background: transparent; color: inherit; cursor: pointer; font-size: 11px; opacity: 0.8; padding: 0; }
+    .del-btn:hover { opacity: 1; text-decoration: underline; }
+
+    .reaction-bar { display: flex; align-items: center; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+    .reaction-btn {
+      border: 1px solid rgba(0,0,0,0.12); background: rgba(255,255,255,0.85); color: #1c1e21;
+      border-radius: 12px; padding: 2px 7px; font-size: 11.5px; cursor: pointer; line-height: 1.3;
+    }
+    .msg.mine .reaction-btn { border-color: rgba(255,255,255,0.35); background: rgba(255,255,255,0.2); color: #fff; }
+    .reaction-btn.active { background: #e7f3ff; border-color: #0084ff; color: #0084ff; font-weight: 700; }
+    .msg.mine .reaction-btn.active { background: #ffffff; color: #0084ff; font-weight: 700; }
+
+    .edit-box { margin-top: 6px; display: flex; gap: 6px; align-items: center; }
+    .edit-input { flex: 1; padding: 5px 8px; border-radius: 8px; border: 1px solid #ccd0d5; font-size: 13px; color: #1c1e21; background: #fff; }
+    .edit-save-btn, .edit-cancel-btn { border: none; border-radius: 6px; padding: 5px 9px; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+    .edit-save-btn { background: #16a34a; color: #fff; }
+    .edit-cancel-btn { background: #e5e7eb; color: #111827; }
+
+    .composer { background: rgba(255, 255, 255, 0.96); border-top: 1px solid #ddd; padding: 10px 14px; position: relative; }
+    .toolbar { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; flex-wrap: wrap; }
+    .tool-btn { border: none; background: #f0f2f5; padding: 6px 10px; border-radius: 8px; cursor: pointer; font-size: 12px; }
+    .tool-btn:hover { background: #e4e6eb; }
+    .input-row { display: flex; gap: 8px; }
+    .input-row input[type="text"] { flex: 1; padding: 10px 14px; border: 1px solid #ccd0d5; border-radius: 20px; font-size: 14px; }
+    .send-btn { border: none; background: #0084ff; color: #fff; padding: 0 18px; border-radius: 20px; font-weight: 600; cursor: pointer; }
+    .send-btn:hover { background: #0073e6; }
+
+    .sticker-panel {
+      display: none; position: absolute; bottom: 100%; left: 14px; width: 380px; max-width: calc(100% - 28px);
+      height: 240px; overflow-y: auto; background: #fff; border: 1px solid #ddd; border-radius: 12px;
+      padding: 10px; margin-bottom: 8px; box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+      grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 8px; z-index: 20;
+    }
+    .sticker-item { border: none; background: #f7f8fa; border-radius: 8px; padding: 4px; cursor: pointer; }
+    .sticker-item:hover { background: #e7f3ff; }
+    .sticker-item img { width: 100%; height: 48px; object-fit: contain; }
+
+    .incoming-overlay {
+      display: none; position: fixed; top: 12px; left: 12px; right: 12px; z-index: 120;
+      background: rgba(17, 24, 39, 0.96); color: #ffffff; border-radius: 14px; padding: 12px 14px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.14);
+      align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .incoming-overlay.show { display: flex; }
+    .incoming-overlay-main { min-width: 0; flex: 1; cursor: pointer; }
+    .incoming-overlay-title { font-size: 12px; font-weight: 700; color: #60a5fa; margin-bottom: 2px; }
+    .incoming-overlay-body { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .incoming-overlay-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .incoming-open-btn { border: none; background: #0084ff; color: #fff; border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .incoming-close-btn { border: none; background: rgba(255,255,255,0.16); color: #fff; border-radius: 8px; padding: 6px 8px; font-size: 12px; cursor: pointer; }
+
+    .typing-banner {
+      display: none; padding: 6px 16px; font-size: 12px; font-weight: 600; color: #0084ff;
+      background: rgba(255, 255, 255, 0.85); border-top: 1px solid rgba(0, 0, 0, 0.06); flex-shrink: 0;
+    }
+    .typing-banner.show { display: block; }
+    .chat-area.theme-dark .typing-banner { background: rgba(31, 41, 55, 0.9); color: #93c5fd; border-top-color: #374151; }
+    .tool-btn.active-typing { background: #0084ff; color: #fff; font-weight: 700; }
+
+    .no-screenshot-shield {
+      -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none; -webkit-touch-callout: none;
+    }
+    .privacy-blur-active .messages, .privacy-blur-active .sidebar { filter: blur(14px); transition: filter 0.12s ease; }
+    .online-duration-pill { font-size: 11px; color: #15803d; background: #dcfce7; padding: 2px 7px; border-radius: 999px; font-weight: 600; white-space: nowrap; }
+    .friend-online-dur { font-size: 10.5px; color: #16a34a; font-weight: 600; flex-shrink: 0; }
+    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; padding: 12px; z-index: 99; }
+    .modal-card { background: #fff; padding: 20px; border-radius: 12px; width: 100%; max-width: 420px; color: #1c1e21; }
+  </style>
+</head>
+<body>
+
+  <div id="incomingOverlay" class="incoming-overlay" role="alert" aria-live="assertive">
+    <div id="incomingOverlayMain" class="incoming-overlay-main">
+      <div id="incomingOverlayTitle" class="incoming-overlay-title">📩 ຂໍ້ຄວາມໃໝ່</div>
+      <div id="incomingOverlayBody" class="incoming-overlay-body"></div>
+    </div>
+    <div class="incoming-overlay-actions">
+      <button type="button" id="incomingOpenBtn" class="incoming-open-btn">ເປີດອ່ານ</button>
+      <button type="button" id="incomingCloseBtn" class="incoming-close-btn" aria-label="ປິດ">✕</button>
+    </div>
+  </div>
+
+  <div id="authView" class="auth-box">
+    <h2 id="authTitle">ເຂົ້າສູ່ລະບົບ</h2>
+    <input type="text" id="usernameInput" placeholder="ຊື່ຜູ້ໃຊ້ (username)" autocomplete="username" />
+    <input type="password" id="passwordInput" placeholder="ລະຫັດຜ່ານ" autocomplete="current-password" />
+    <input type="text" id="displayNameInput" placeholder="ຊື່ທີ່ສະແດງ (ສຳລັບສະໝັກໃໝ່)" style="display:none;" />
+    <button type="button" class="btn" id="authSubmitBtn">ເຂົ້າສູ່ລະບົບ</button>
+    <button type="button" class="btn btn-secondary" id="toggleAuthBtn">ຍັງບໍ່ມີບັນຊີ? ສະໝັກສະມາຊິກ</button>
+    <p id="authMsg" style="color:#d93025;font-size:13px;text-align:center;margin-top:10px;"></p>
+  </div>
+
+  <div id="appView" class="app no-screenshot-shield">
+    <div class="sidebar">
+      <div class="me-bar">
+        <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+          <img id="myAvatar" class="avatar" src="" alt="avatar" style="display:none;" />
+          <strong id="myName" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></strong>
+          <span id="myRoleBadge" class="badge"></span>
+          <span id="onlineDurationBadge" class="online-duration-pill">ອອນລາຍມາແລ້ວ 0 ວິນາທີ</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:4px;">
+          <button type="button" id="avatarPickBtn" style="border:none;background:#f0f2f5;color:#1c1e21;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:12px;font-weight:600;">🖼️ ຮູບໂປຣໄຟລ໌</button>
+          <input type="file" id="avatarInput" accept="image/*" style="display:none;" />
+          <button type="button" id="privacyBtn" style="border:none;background:#eef3ff;color:#0084ff;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:12px;font-weight:600;">🔒 ຄວາມເປັນສ່ວນຕົວ</button>
+          <button type="button" id="logoutBtn" style="border:none;background:none;color:#d93025;cursor:pointer;font-size:12px;">ອອກ</button>
+        </div>
+      </div>
+
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="ຄົ້ນຫາເພື່ອນຕາມຊື່..." />
+        <div id="searchResults"></div>
+      </div>
+
+      <div class="list-section">
+        <div class="user-item active" id="globalRoomBtn">
+          <div class="user-left">
+            <span>🌐 <strong>ຫ້ອງແຊັດລວມ (Global)</strong></span>
+          </div>
+        </div>
+
+        <div class="list-title">ລາຍຊື່ເພື່ອນ</div>
+        <div id="friendsList"></div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;margin:10px 6px 4px;">
+          <span class="list-title" style="margin:0;">ຫ້ອງກຸ່ມ</span>
+          <button type="button" id="openCreateGroupBtn" class="add-btn">+ ສ້າງກຸ່ມ</button>
+        </div>
+        <div id="groupsList"></div>
+      </div>
+    </div>
+
+    <div class="chat-area">
+      <div class="back-bar">
+        <div class="back-bar-left">
+          <button type="button" class="back-btn" id="backToListBtn">← ກັບ</button>
+          <strong id="chatTitle" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🌐 ຫ້ອງແຊັດລວມ (Global)</strong>
+        </div>
+        <div class="back-bar-right">
+          <button type="button" id="directPrivacyBtn" class="room-priv-btn" style="display:none;" title="ຕັ້ງຄວາມເປັນສ່ວນຕົວຫ້ອງແຊັດ 1/1">🛡️ 1/1</button>
+          <select id="themeSelect" class="theme-select-top" title="ປ່ຽນທີມແຊັດ">
+            <option value="default">🎨 ທີມເລີ່ມຕົ້ນ</option>
+            <option value="ocean">🌊 ມະຫາສະໝຸດ</option>
+            <option value="sunset">🌅 ຕາເວັນຕົກ</option>
+            <option value="mint">🌿 ມິນຕ໌</option>
+            <option value="dark">🌙 ມືດ (Dark)</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="messagesBox" class="messages"></div>
+      <div id="typingBanner" class="typing-banner">✍️ ກຳລັງພິມ...</div>
+
+      <div class="composer">
+        <div id="stickerPanel" class="sticker-panel"></div>
+
+        <div class="toolbar">
+          <button type="button" class="tool-btn" id="stickerToggleBtn" title="ສະຕິກເກີ 200 ແບບ">😀 ສະຕິກເກີ (200)</button>
+          <button type="button" class="tool-btn" id="imgPickBtn" title="ສົ່ງຮູບພາບ">🖼️ ຮູບພາບ</button>
+          <button type="button" class="tool-btn" id="filePickBtn" title="ສົ່ງໄຟລ໌">📎 ໄຟລ໌</button>
+          <button type="button" class="tool-btn" id="voiceRecordBtn" title="ອັດຂໍ້ຄວາມສຽງ">🎙️ ຂໍ້ຄວາມສຽງ</button>
+          <button type="button" class="tool-btn" id="locSendBtn" title="ສົ່ງໂລເຄຊັນ">📍 ໂລເຄຊັນ</button>
+          <button type="button" class="tool-btn active-typing" id="typingToggleBtn" title="ເປີດ/ປິດ ສະຖານະກຳລັງພິມ">✍️ ສະຖານະພິມ: ເປີດ</button>
+
+          <span id="voiceRecordStatus" style="font-size:12px;color:#d93025;font-weight:600;display:none;">● ກຳລັງອັດສຽງ...</span>
+          <input type="file" id="imageInput" accept="image/*" style="display:none;" />
+          <input type="file" id="fileInput" style="display:none;" />
+        </div>
+
+        <div class="input-row">
+          <input type="text" id="msgInput" placeholder="ພິມຂໍ້ຄວາມ..." />
+          <button type="button" class="send-btn" id="sendMsgBtn">ສົ່ງ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal ຄວາມເປັນສ່ວນຕົວທົ່ວໄປ -->
+    <div id="privacyModal" class="modal-backdrop">
+      <div class="modal-card">
+        <h3 style="margin-top:0;">ຕັ້ງຄ່າຄວາມເປັນສ່ວນຕົວ</h3>
+
+        <label style="display:flex;align-items:center;gap:8px;margin:10px 0;cursor:pointer;">
+          <input type="checkbox" id="privAllowSearch" />
+          <span>ອະນຸຍາດໃຫ້ຄົນອື່ນຄົ້ນຫາເຫັນຊື່ຂອງຂ້ອຍ</span>
+        </label>
+
+        <label style="display:flex;align-items:center;gap:8px;margin:10px 0;cursor:pointer;">
+          <input type="checkbox" id="privAllowLocation" />
+          <span>ອະນຸຍາດໃຫ້ສົ່ງໂລເຄຊັນຂອງຂ້ອຍ</span>
+        </label>
+
+        <div style="margin:12px 0;">
+          <div style="font-size:13px;margin-bottom:4px;">ໃຜສາມາດສົ່ງແຊັດສ່ວນຕົວຫາຂ້ອຍໄດ້:</div>
+          <select id="privDmPolicy" style="width:100%;padding:8px;border-radius:8px;border:1px solid #ccd0d5;">
+            <option value="everyone">ທຸກຄົນ (Everyone)</option>
+            <option value="friends">ສະເພາະເພື່ອນ (Friends only)</option>
+            <option value="nobody">ບໍ່ມີໃຜ (Nobody)</option>
+          </select>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:16px;">
+          <button type="button" class="btn" id="savePrivacyBtn">ບັນທຶກ</button>
+          <button type="button" class="btn btn-secondary" id="closePrivacyBtn" style="margin-top:0;">ປິດ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal ຄວາມເປັນສ່ວນຕົວຫ້ອງແຊັດ 1/1 -->
+    <div id="directPrivacyModal" class="modal-backdrop">
+      <div class="modal-card">
+        <h3 style="margin-top:0;">🛡️ ຄວາມເປັນສ່ວນຕົວຫ້ອງແຊັດ 1/1</h3>
+        <div id="directPrivacyPeerLabel" style="font-size:12.5px;color:#65676b;margin-bottom:10px;"></div>
+
+        <label style="display:flex;align-items:center;gap:8px;margin:8px 0;cursor:pointer;">
+          <input type="checkbox" id="roomPrivHideRead" />
+          <span>ປິດການສະແດງ "ອ່ານແລ້ວ" ໃນຫ້ອງນີ້</span>
+        </label>
+
+        <label style="display:flex;align-items:center;gap:8px;margin:8px 0;cursor:pointer;">
+          <input type="checkbox" id="roomPrivHideTyping" />
+          <span>ປິດສະຖານະ "ກຳລັງພິມ" ໃນຫ້ອງນີ້</span>
+        </label>
+
+        <label style="display:flex;align-items:center;gap:8px;margin:8px 0;cursor:pointer;">
+          <input type="checkbox" id="roomPrivHideOnline" />
+          <span>ຊ່ອນສະຖານະອອນລາຍ/ເວລາໃນຫ້ອງນີ້</span>
+        </label>
+
+        <label style="display:flex;align-items:center;gap:8px;margin:8px 0;cursor:pointer;">
+          <input type="checkbox" id="roomPrivBlockMsg" />
+          <span style="color:#d93025;font-weight:600;">ປິດການສົ່ງຂໍ້ຄວາມໃນຫ້ອງ 1/1 ນີ້</span>
+        </label>
+
+        <div style="margin:12px 0;">
+          <div style="font-size:13px;margin-bottom:4px;">ລຶບຂໍ້ຄວາມອັດຕະໂນມັດໃນຫ້ອງ 1/1:</div>
+          <select id="roomPrivAutoDelete" style="width:100%;padding:8px;border-radius:8px;border:1px solid #ccd0d5;">
+            <option value="0">ບໍ່ລຶບອັດຕະໂນມັດ</option>
+            <option value="60">ຫຼັງຈາກ 1 ນາທີ</option>
+            <option value="300">ຫຼັງຈາກ 5 ນາທີ</option>
+            <option value="3600">ຫຼັງຈາກ 1 ຊົ່ວໂມງ</option>
+            <option value="86400">ຫຼັງຈາກ 24 ຊົ່ວໂມງ</option>
+          </select>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:16px;">
+          <button type="button" class="btn" id="saveDirectPrivacyBtn">ບັນທຶກຫ້ອງ 1/1</button>
+          <button type="button" class="btn btn-secondary" id="closeDirectPrivacyBtn" style="margin-top:0;">ປິດ</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="createGroupModal" class="modal-backdrop">
+      <div class="modal-card">
+        <h3 style="margin-top:0;">ສ້າງຫ້ອງກຸ່ມໃໝ່</h3>
+        <input type="text" id="newGroupNameInput" placeholder="ຊື່ກຸ່ມ..." style="width:100%;padding:8px 10px;border:1px solid #ccd0d5;border-radius:8px;margin-bottom:10px;" />
+        <div style="font-size:12px;color:#65676b;margin-bottom:6px;">ເລືອກເພື່ອນເຂົ້າກຸ່ມ:</div>
+        <div id="groupFriendCheckboxes" style="max-height:160px;overflow-y:auto;border:1px solid #eee;border-radius:8px;padding:8px;"></div>
+        <div style="display:flex;gap:8px;margin-top:14px;">
+          <button type="button" class="btn" id="confirmCreateGroupBtn">ສ້າງກຸ່ມ</button>
+          <button type="button" class="btn btn-secondary" id="closeCreateGroupBtn" style="margin-top:0;">ປິດ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbw8d9DPQAYk068F0JMD3C7mep6_0xGZdcfm0r1FnxcKyCPLGuUJYWHDyPycdqkr6PwmDA/exec';
+
+    if (typeof window.google === 'undefined' || !window.google.script || !window.google.script.run) {
+      window.google = {
+        script: {
+          run: (function createRunner(onSuccess, onFailure) {
+            return new Proxy({}, {
+              get: function (_, prop) {
+                if (prop === 'withSuccessHandler') {
+                  return function (fn) { return createRunner(fn, onFailure); };
+                }
+                if (prop === 'withFailureHandler') {
+                  return function (fn) { return createRunner(onSuccess, fn); };
+                }
+                return function () {
+                  var args = Array.prototype.slice.call(arguments);
+                  fetch(WEB_APP_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: prop, args: args })
+                  })
+                    .then(function (r) { return r.text(); })
+                    .then(function (txt) {
+                      var res = null;
+                      try { res = JSON.parse(txt); } catch (e) {
+                        if (txt && txt.trim()) {
+                          if (onSuccess) onSuccess({ ok: true, message: txt.trim() });
+                          return;
+                        }
+                        if (onFailure) onFailure(new Error('Server returned non-JSON response'));
+                        return;
+                      }
+                      if (res && typeof res === 'object') {
+                        if (res.ok === false) {
+                          if (onFailure) onFailure(new Error(res.message || 'Server error'));
+                          return;
+                        }
+                        var payloadData = ('data' in res) ? res.data : res;
+                        if (payloadData && typeof payloadData === 'object' && payloadData.ok === false) {
+                          if (onFailure) onFailure(new Error(payloadData.message || 'Action failed'));
+                          return;
+                        }
+                        if (onSuccess) onSuccess(payloadData);
+                        return;
+                      }
+                      if (onSuccess) onSuccess(res);
+                    })
+                    .catch(function (err) {
+                      if (onFailure) onFailure(err);
+                    });
+                };
+              }
+            });
+          })(null, null)
+        }
+      };
+    }
+
+    var STORAGE_KEY = 'CHAT_APP_USER_SESSION';
+    var THEME_KEY = 'CHAT_APP_THEME_PREF';
+    var REACTIONS_KEY = 'CHAT_APP_REACTIONS';
+    var DIRECT_PRIV_KEY = 'CHAT_APP_DIRECT_PRIVACY_1_1';
+    var REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '😢'];
+
+    var isRegisterMode = false;
+    var currentUser = null;
+    var currentTarget = { id: 'GLOBAL', name: '🌐 ຫ້ອງແຊັດລວມ (Global)' };
+    var pollTimer = null;
+    var localFallbackMessages = {};
+    var editingMsgId = null;
+
+    function isDirectRoomTarget(target) {
+      if (!target || !target.id) return false;
+      if (target.id === 'GLOBAL') return false;
+      if (String(target.id).indexOf('GRP_') === 0) return false;
+      return true;
+    }
+
+    function updateDirectPrivacyButtonVisibility() {
+      var btn = document.getElementById('directPrivacyBtn');
+      if (!btn) return;
+      btn.style.display = isDirectRoomTarget(currentTarget) ? 'inline-block' : 'none';
+    }
+
+    function getDirectRoomStorageKey(userId, peerId) {
+      return (userId || 'me') + '::' + (peerId || '');
+    }
+
+    function loadAllDirectPrivacyLocal() {
+      try {
+        var raw = localStorage.getItem(DIRECT_PRIV_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) { return {}; }
+    }
+
+    function saveDirectPrivacyLocal(userId, peerId, settings) {
+      try {
+        var all = loadAllDirectPrivacyLocal();
+        all[getDirectRoomStorageKey(userId, peerId)] = settings;
+        localStorage.setItem(DIRECT_PRIV_KEY, JSON.stringify(all));
+      } catch (e) {}
+    }
+
+    function getDirectPrivacyLocal(userId, peerId) {
+      var all = loadAllDirectPrivacyLocal();
+      var s = all[getDirectRoomStorageKey(userId, peerId)] || {};
+      return {
+        hideReadReceipts: !!s.hideReadReceipts,
+        hideTypingStatus: !!s.hideTypingStatus,
+        hideOnlineStatus: !!s.hideOnlineStatus,
+        blockMessages: !!s.blockMessages,
+        autoDeleteSeconds: Number(s.autoDeleteSeconds) || 0
+      };
+    }
+
+    function syncDirectPrivacyFromServer(userId, peerId) {
+      if (!userId || !peerId) return;
+      try {
+        google.script.run.withSuccessHandler(function (res) {
+          var cfg = (res && res.settings) ? res.settings : res;
+          if (cfg && typeof cfg === 'object') {
+            saveDirectPrivacyLocal(userId, peerId, {
+              hideReadReceipts: !!cfg.hideReadReceipts,
+              hideTypingStatus: !!cfg.hideTypingStatus,
+              hideOnlineStatus: !!cfg.hideOnlineStatus,
+              blockMessages: !!cfg.blockMessages,
+              autoDeleteSeconds: Number(cfg.autoDeleteSeconds) || 0
+            });
+          }
+        }).withFailureHandler(function () {}).getDirectChatPrivacy(userId, peerId);
+      } catch (e) {}
+    }
+
+    function openDirectPrivacyModal() {
+      if (!currentUser || !isDirectRoomTarget(currentTarget)) return;
+      var peerId = currentTarget.id;
+      var localCfg = getDirectPrivacyLocal(currentUser.id, peerId);
+      document.getElementById('directPrivacyPeerLabel').textContent = 'ຫ້ອງ 1/1 ກັບ: ' + currentTarget.name;
+      document.getElementById('roomPrivHideRead').checked = localCfg.hideReadReceipts;
+      document.getElementById('roomPrivHideTyping').checked = localCfg.hideTypingStatus;
+      document.getElementById('roomPrivHideOnline').checked = localCfg.hideOnlineStatus;
+      document.getElementById('roomPrivBlockMsg').checked = localCfg.blockMessages;
+      document.getElementById('roomPrivAutoDelete').value = String(localCfg.autoDeleteSeconds || 0);
+      document.getElementById('directPrivacyModal').style.display = 'flex';
+
+      try {
+        google.script.run.withSuccessHandler(function (res) {
+          var cfg = (res && res.settings) ? res.settings : res;
+          if (cfg && typeof cfg === 'object') {
+            document.getElementById('roomPrivHideRead').checked = !!cfg.hideReadReceipts;
+            document.getElementById('roomPrivHideTyping').checked = !!cfg.hideTypingStatus;
+            document.getElementById('roomPrivHideOnline').checked = !!cfg.hideOnlineStatus;
+            document.getElementById('roomPrivBlockMsg').checked = !!cfg.blockMessages;
+            document.getElementById('roomPrivAutoDelete').value = String(Number(cfg.autoDeleteSeconds) || 0);
+            saveDirectPrivacyLocal(currentUser.id, peerId, cfg);
+          }
+        }).withFailureHandler(function () {}).getDirectChatPrivacy(currentUser.id, peerId);
+      } catch (e) {}
+    }
+
+    function closeDirectPrivacyModal() {
+      var m = document.getElementById('directPrivacyModal');
+      if (m) m.style.display = 'none';
+    }
+
+    function saveDirectPrivacy() {
+      if (!currentUser || !isDirectRoomTarget(currentTarget)) return;
+      var peerId = currentTarget.id;
+      var settings = {
+        hideReadReceipts: document.getElementById('roomPrivHideRead').checked,
+        hideTypingStatus: document.getElementById('roomPrivHideTyping').checked,
+        hideOnlineStatus: document.getElementById('roomPrivHideOnline').checked,
+        blockMessages: document.getElementById('roomPrivBlockMsg').checked,
+        autoDeleteSeconds: Number(document.getElementById('roomPrivAutoDelete').value) || 0
+      };
+      saveDirectPrivacyLocal(currentUser.id, peerId, settings);
+      if (settings.hideTypingStatus) {
+        stopTypingActivity();
+      }
+      closeDirectPrivacyModal();
+      loadFriends();
+      loadMessages();
+
+      try {
+        google.script.run.withSuccessHandler(function (res) {
+          alert((res && res.message) || 'ບັນທຶກຄວາມເປັນສ່ວນຕົວຫ້ອງ 1/1 ແລ້ວ');
+        }).withFailureHandler(function () {
+          alert('ບັນທຶກຄວາມເປັນສ່ວນຕົວຫ້ອງ 1/1 ໃນເຄື່ອງແລ້ວ');
+        }).saveDirectChatPrivacy(currentUser.id, peerId, settings);
+      } catch (e) {
+        alert('ບັນທຶກຄວາມເປັນສ່ວນຕົວຫ້ອງ 1/1 ໃນເຄື່ອງແລ້ວ');
+      }
+    }
+
+    var knownMessageKeys = {};
+    var hasInitialMessageSnapshot = {};
+    var overlayHideTimer = null;
+    var pendingAlertTarget = null;
+    var audioCtxRef = null;
+
+    function unlockNotificationAudio() {
+      try {
+        var AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!audioCtxRef) audioCtxRef = new AudioCtx();
+        if (audioCtxRef.state === 'suspended') audioCtxRef.resume().catch(function () {});
+      } catch (e) {}
+    }
+
+    function playNotificationSound() {
+      try {
+        var AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!audioCtxRef) audioCtxRef = new AudioCtx();
+        if (audioCtxRef.state === 'suspended') audioCtxRef.resume().catch(function () {});
+        var now = audioCtxRef.currentTime;
+        [880, 1174.66].forEach(function (freq, i) {
+          var osc = audioCtxRef.createOscillator();
+          var gain = audioCtxRef.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.11);
+          gain.gain.setValueAtTime(0.001, now + i * 0.11);
+          gain.gain.exponentialRampToValueAtTime(0.18, now + i * 0.11 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.11 + 0.22);
+          osc.connect(gain);
+          gain.connect(audioCtxRef.destination);
+          osc.start(now + i * 0.11);
+          osc.stop(now + i * 0.11 + 0.24);
+        });
+      } catch (e) {}
+    }
+
+    function requestPhoneNotificationPermission() {
+      try {
+        if ('Notification' in window && Notification.permission === 'default') {
+          Notification.requestPermission().catch(function () {});
+        }
+      } catch (e) {}
+    }
+
+    function showInAppOverlayAlert(senderLabel, previewText, targetId, targetName) {
+      var overlay = document.getElementById('incomingOverlay');
+      var titleEl = document.getElementById('incomingOverlayTitle');
+      var bodyEl = document.getElementById('incomingOverlayBody');
+      if (!overlay || !titleEl || !bodyEl) return;
+
+      pendingAlertTarget = { id: targetId || 'GLOBAL', name: targetName || '🌐 ຫ້ອງແຊັດລວມ (Global)' };
+      titleEl.textContent = '📩 ' + (senderLabel || 'ຂໍ້ຄວາມໃໝ່');
+      bodyEl.textContent = previewText || 'ມີຂໍ້ຄວາມໃໝ່ເຂົ້າມາ';
+      overlay.classList.add('show');
+
+      if (overlayHideTimer) clearTimeout(overlayHideTimer);
+      overlayHideTimer = setTimeout(function () {
+        overlay.classList.remove('show');
+      }, 6000);
+    }
+
+    function hideInAppOverlayAlert() {
+      var overlay = document.getElementById('incomingOverlay');
+      if (overlay) overlay.classList.remove('show');
+      if (overlayHideTimer) {
+        clearTimeout(overlayHideTimer);
+        overlayHideTimer = null;
+      }
+    }
+
+    function triggerPhoneTrayNotification(senderLabel, previewText, targetId, targetName) {
+      try {
+        if (!('Notification' in window)) return;
+        if (Notification.permission === 'granted') {
+          var n = new Notification(senderLabel || 'ຂໍ້ຄວາມໃໝ່', {
+            body: previewText || 'ມີຂໍ້ຄວາມໃໝ່ເຂົ້າມາ',
+            tag: 'chat-msg-' + (targetId || 'GLOBAL'),
+            renotify: true
+          });
+          n.onclick = function () {
+            window.focus();
+            hideInAppOverlayAlert();
+            if (targetId) selectTarget(targetId, targetName || ('💬 ' + senderLabel));
+          };
+        }
+      } catch (e) {}
+    }
+
+    function formatMessagePreview(m) {
+      if (!m) return 'ມີຂໍ້ຄວາມໃໝ່';
+      if (m.type === 'text') return m.content || 'ຂໍ້ຄວາມ';
+      if (m.type === 'sticker') return '😀 ສົ່ງສະຕິກເກີ';
+      if (m.type === 'image') return '🖼️ ສົ່ງຮູບພາບ' + (m.fileName ? ': ' + m.fileName : '');
+      if (m.type === 'file') return '📎 ສົ່ງໄຟລ໌' + (m.fileName ? ': ' + m.fileName : '');
+      if (m.type === 'location') return '📍 ສົ່ງໂລເຄຊັນ';
+      if (m.type === 'audio') return '🎙️ ຂໍ້ຄວາມສຽງ';
+      return m.content || 'ມີຂໍ້ຄວາມໃໝ່';
+    }
+
+    function processIncomingMessageAlerts(msgs, roomTarget) {
+      if (!currentUser || !Array.isArray(msgs)) return;
+      var roomKey = getLocalRoomKey(currentUser.id, roomTarget && roomTarget.id);
+      if (!knownMessageKeys[roomKey]) knownMessageKeys[roomKey] = {};
+
+      var newlyArrived = [];
+      msgs.forEach(function (m, idx) {
+        var key = m.msgId || [
+          m.senderId || '', m.receiverId || '', m.type || '',
+          m.sentAt || m.timestamp || '', m.content || '', idx
+        ].join('|');
+
+        if (!knownMessageKeys[roomKey][key]) {
+          knownMessageKeys[roomKey][key] = true;
+          if (hasInitialMessageSnapshot[roomKey] && m.senderId && m.senderId !== currentUser.id) {
+            newlyArrived.push(m);
+          }
+        }
+      });
+
+      hasInitialMessageSnapshot[roomKey] = true;
+
+      if (newlyArrived.length > 0) {
+        var latest = newlyArrived[newlyArrived.length - 1];
+        var senderLabel = (latest.senderName || latest.senderId || 'ຜູ້ໃຊ້') +
+          (roomTarget && roomTarget.id === 'GLOBAL' ? ' (Global)' : '');
+        var previewText = newlyArrived.length > 1
+          ? ('+' + newlyArrived.length + ' ຂໍ້ຄວາມໃໝ່: ' + formatMessagePreview(latest))
+          : formatMessagePreview(latest);
+
+        playNotificationSound();
+        showInAppOverlayAlert(senderLabel, previewText, roomTarget && roomTarget.id, roomTarget && roomTarget.name);
+        triggerPhoneTrayNotification(senderLabel, previewText, roomTarget && roomTarget.id, roomTarget && roomTarget.name);
+      }
+    }
+
+    var typingEnabledByMe = true;
+    var typingSendTimer = null;
+    var remoteTypingMap = {};
+    var screenshotGuardTimer = null;
+
+    function setTypingBannerText(text) {
+      var el = document.getElementById('typingBanner');
+      if (!el) return;
+      if (text) {
+        el.textContent = text;
+        el.classList.add('show');
+      } else {
+        el.textContent = '';
+        el.classList.remove('show');
+      }
+    }
+
+    function updateTypingToggleUi() {
+      var btn = document.getElementById('typingToggleBtn');
+      if (!btn) return;
+      if (typingEnabledByMe) {
+        btn.classList.add('active-typing');
+        btn.textContent = '✍️ ສະຖານະພິມ: ເປີດ';
+      } else {
+        btn.classList.remove('active-typing');
+        btn.textContent = '✍️ ສະຖານະພິມ: ປິດ';
+      }
+    }
+
+    function notifyTypingActivity() {
+      if (!currentUser || !typingEnabledByMe) return;
+      if (isDirectRoomTarget(currentTarget)) {
+        var dp = getDirectPrivacyLocal(currentUser.id, currentTarget.id);
+        if (dp.hideTypingStatus) return;
+      }
+      var roomKey = getLocalRoomKey(currentUser.id, currentTarget && currentTarget.id);
+      if (!remoteTypingMap[roomKey]) remoteTypingMap[roomKey] = {};
+      remoteTypingMap[roomKey][currentUser.id] = {
+        name: currentUser.displayName || currentUser.username || 'ຂ້ອຍ',
+        until: Date.now() + 4000
+      };
+      try {
+        google.script.run.setTypingStatus(currentUser.id, currentTarget.id, true);
+      } catch (e) {}
+
+      if (typingSendTimer) clearTimeout(typingSendTimer);
+      typingSendTimer = setTimeout(function () {
+        stopTypingActivity();
+      }, 3000);
+    }
+
+    function stopTypingActivity() {
+      if (typingSendTimer) {
+        clearTimeout(typingSendTimer);
+        typingSendTimer = null;
+      }
+      if (!currentUser) return;
+      var roomKey = getLocalRoomKey(currentUser.id, currentTarget && currentTarget.id);
+      if (remoteTypingMap[roomKey] && remoteTypingMap[roomKey][currentUser.id]) {
+        delete remoteTypingMap[roomKey][currentUser.id];
+      }
+      try {
+        google.script.run.setTypingStatus(currentUser.id, currentTarget.id, false);
+      } catch (e) {}
+    }
+
+    var activeTypingUserIds = {};
+
+    function applyFriendTypingBadges() {
+      var listEl = document.getElementById('friendsList');
+      if (!listEl) return;
+      listEl.querySelectorAll('.friend-typing-tag').forEach(function (el) { el.remove(); });
+      listEl.querySelectorAll('.user-item[data-friend-id]').forEach(function (item) {
+        var fid = item.getAttribute('data-friend-id');
+        if (fid && getDirectPrivacyLocal(currentUser && currentUser.id, fid).hideTypingStatus) return;
+        if (fid && activeTypingUserIds[fid]) {
+          var tag = document.createElement('span');
+          tag.className = 'friend-typing-tag';
+          tag.style.cssText = 'font-size:11px;color:#0084ff;font-weight:700;flex-shrink:0;';
+          tag.textContent = '✍️ ກຳລັງພິມ...';
+          item.appendChild(tag);
+        }
+      });
+    }
+
+    function refreshTypingIndicator() {
+      if (!currentUser) return;
+      var activeRoom = { id: currentTarget.id, name: currentTarget.name };
+      if (isDirectRoomTarget(activeRoom) && getDirectPrivacyLocal(currentUser.id, activeRoom.id).hideTypingStatus) {
+        activeTypingUserIds = {};
+        applyFriendTypingBadges();
+        setTypingBannerText('');
+        return;
+      }
+      var roomKey = getLocalRoomKey(currentUser.id, activeRoom.id);
+
+      function extractTypingInfo(raw) {
+        var now = Date.now();
+        var names = [];
+        var typingIds = {};
+
+        function addEntry(uid, label) {
+          if (!uid || uid === currentUser.id) return;
+          typingIds[uid] = true;
+          names.push(label || uid);
+        }
+
+        if (Array.isArray(raw)) {
+          raw.forEach(function (item) {
+            if (!item) return;
+            if (typeof item === 'string') {
+              addEntry(item, item);
+            } else if (typeof item === 'object') {
+              var isTyping = ('isTyping' in item) ? !!item.isTyping : (('typing' in item) ? !!item.typing : true);
+              if (isTyping) {
+                var uid = item.userId || item.senderId || item.id;
+                addEntry(uid, item.displayName || item.senderName || item.name || uid);
+              }
+            }
+          });
+        } else if (raw && typeof raw === 'object') {
+          Object.keys(raw).forEach(function (k) {
+            var val = raw[k];
+            if (!val) return;
+            if (typeof val === 'boolean') {
+              if (val) addEntry(k, k);
+            } else if (typeof val === 'string') {
+              addEntry(k, val);
+            } else if (typeof val === 'object') {
+              var flag = ('isTyping' in val) ? !!val.isTyping : (('typing' in val) ? !!val.typing : true);
+              if (flag) {
+                var uid2 = val.userId || k;
+                addEntry(uid2, val.displayName || val.name || uid2);
+              }
+            }
+          });
+        }
+
+        var localRoom = remoteTypingMap[roomKey] || {};
+        Object.keys(localRoom).forEach(function (uid3) {
+          if (uid3 !== currentUser.id && localRoom[uid3] && localRoom[uid3].until > now) {
+            addEntry(uid3, localRoom[uid3].name);
+          }
+        });
+
+        activeTypingUserIds = typingIds;
+        applyFriendTypingBadges();
+        return names;
+      }
+
+      function renderFromNames(namesList) {
+        var filtered = (namesList || []).filter(function (n) { return !!n; });
+        if (filtered.length > 0) {
+          setTypingBannerText('✍️ ' + filtered.join(', ') + ' ກຳລັງພິມ...');
+        } else {
+          setTypingBannerText('');
+        }
+      }
+
+      try {
+        google.script.run.withSuccessHandler(function (typingUsers) {
+          renderFromNames(extractTypingInfo(typingUsers));
+        }).withFailureHandler(function () {
+          renderFromNames(extractTypingInfo(null));
+        }).getTypingStatus(currentUser.id, activeRoom.id);
+      } catch (e) {
+        renderFromNames(extractTypingInfo(null));
+      }
+    }
+
+    function triggerAntiScreenshotMask(reasonText) {
+      var appEl = document.getElementById('appView');
+      if (appEl) appEl.classList.add('privacy-blur-active');
+      if (reasonText) {
+        showInAppOverlayAlert('🛡️ ປ້ອງກັນການແຄັບໜ້າຈໍ', reasonText, currentTarget && currentTarget.id, currentTarget && currentTarget.name);
+      }
+      if (screenshotGuardTimer) clearTimeout(screenshotGuardTimer);
+      screenshotGuardTimer = setTimeout(function () {
+        if (appEl) appEl.classList.remove('privacy-blur-active');
+      }, 2200);
+    }
+
+    function installScreenshotProtection() {
+      document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      document.addEventListener('copy', function (e) { e.preventDefault(); });
+      document.addEventListener('cut', function (e) { e.preventDefault(); });
+      document.addEventListener('dragstart', function (e) { e.preventDefault(); });
+      document.addEventListener('keydown', function (e) {
+        var key = (e.key || '').toLowerCase();
+        var isPrintScreen = (key === 'printscreen');
+        var isWinSnip = (e.metaKey && e.shiftKey && (key === 's' || key === '3' || key === '4' || key === '5'));
+        var isCtrlShiftS = ((e.ctrlKey || e.metaKey) && e.shiftKey && key === 's');
+        if (isPrintScreen || isWinSnip || isCtrlShiftS) {
+          e.preventDefault();
+          triggerAntiScreenshotMask('ລະບົບບໍ່ອະນຸຍາດໃຫ້ແຄັບໜ້າຈໍຂໍ້ຄວາມແຊັດ');
+        }
+      });
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) {
+          var appEl = document.getElementById('appView');
+          if (appEl) appEl.classList.add('privacy-blur-active');
+        } else {
+          var appEl2 = document.getElementById('appView');
+          if (appEl2) {
+            setTimeout(function () { appEl2.classList.remove('privacy-blur-active'); }, 350);
+          }
+        }
+      });
+    }
+
+    var ONLINE_SINCE_KEY = 'CHAT_APP_ONLINE_SINCE';
+    var myOnlineSince = null;
+    var onlineDurationTimer = null;
+
+    function getOrInitMyOnlineSince(userId) {
+      try {
+        var raw = sessionStorage.getItem(ONLINE_SINCE_KEY);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && parsed.userId === userId && parsed.since) return Number(parsed.since);
+        }
+      } catch (e) {}
+      var now = Date.now();
+      try { sessionStorage.setItem(ONLINE_SINCE_KEY, JSON.stringify({ userId: userId, since: now })); } catch (e) {}
+      return now;
+    }
+
+    function clearMyOnlineSince() {
+      myOnlineSince = null;
+      try { sessionStorage.removeItem(ONLINE_SINCE_KEY); } catch (e) {}
+    }
+
+    function formatDurationLao(ms) {
+      var totalSec = Math.max(0, Math.floor((ms || 0) / 1000));
+      if (totalSec < 60) return totalSec + ' ວິນາທີ';
+      var totalMin = Math.floor(totalSec / 60);
+      if (totalMin < 60) {
+        var remSec = totalSec % 60;
+        return remSec > 0 ? (totalMin + ' ນາທີ ' + remSec + ' ວິ') : (totalMin + ' ນາທີ');
+      }
+      var hours = Math.floor(totalMin / 60);
+      var mins = totalMin % 60;
+      if (hours < 24) return mins > 0 ? (hours + ' ຊົ່ວໂມງ ' + mins + ' ນາທີ') : (hours + ' ຊົ່ວໂມງ');
+      var days = Math.floor(hours / 24);
+      var remHours = hours % 24;
+      return remHours > 0 ? (days + ' ມື້ ' + remHours + ' ຊົ່ວໂມງ') : (days + ' ມື້');
+    }
+
+    var observedOfflineSinceMap = {};
+
+    function getFriendOfflineTimestampMs(f) {
+      if (!f) return null;
+      var raw = f.offlineSince || f.lastOfflineAt || f.lastSeen || f.lastOnlineAt || f.lastPing;
+      if (raw) {
+        var t = (typeof raw === 'number') ? raw : new Date(raw).getTime();
+        if (!isNaN(t) && t > 0 && t <= Date.now()) return t;
+      }
+      var fid = f.id || f.userId;
+      if (fid) {
+        if (!observedOfflineSinceMap[fid]) observedOfflineSinceMap[fid] = Date.now();
+        return observedOfflineSinceMap[fid];
+      }
+      return null;
+    }
+
+    function getFriendOnlineDurationText(f) {
+      if (!f) return '';
+      if (f.isOnline) {
+        if (f.id && observedOfflineSinceMap[f.id]) delete observedOfflineSinceMap[f.id];
+        if (f.onlineDurationText) return 'ອອນລາຍ ' + f.onlineDurationText;
+        var sinceVal = f.onlineSince || f.loginAt || f.onlineAt;
+        if (sinceVal) {
+          var t = (typeof sinceVal === 'number') ? sinceVal : new Date(sinceVal).getTime();
+          if (!isNaN(t) && t > 0 && t <= Date.now()) return 'ອອນລາຍ ' + formatDurationLao(Date.now() - t);
+        }
+        return 'ອອນລາຍຢູ່';
+      }
+      if (f.offlineDurationText) return 'ອອບໄລນ໌ ' + f.offlineDurationText;
+      var offMs = getFriendOfflineTimestampMs(f);
+      if (offMs) return 'ອອບໄລນ໌ ' + formatDurationLao(Date.now() - offMs);
+      return 'ອອບໄລນ໌';
+    }
+
+    function updateMyOnlineDurationDisplay() {
+      var el = document.getElementById('onlineDurationBadge');
+      if (!el) return;
+      if (!currentUser || !myOnlineSince) {
+        el.textContent = '';
+        return;
+      }
+      el.textContent = 'ອອນລາຍມາແລ້ວ ' + formatDurationLao(Date.now() - myOnlineSince);
+    }
+
+    function startOnlineDurationTicker() {
+      updateMyOnlineDurationDisplay();
+      if (onlineDurationTimer) clearInterval(onlineDurationTimer);
+      onlineDurationTimer = setInterval(function () {
+        updateMyOnlineDurationDisplay();
+        if (currentUser) {
+          document.querySelectorAll('#friendsList .user-item[data-friend-id]').forEach(function (item) {
+            var stateMode = item.getAttribute('data-dur-mode');
+            var sinceAttr = item.getAttribute('data-dur-since');
+            var durEl = item.querySelector('.friend-online-dur');
+            if (durEl && sinceAttr && stateMode) {
+              var t = Number(sinceAttr);
+              if (!isNaN(t) && t > 0 && t <= Date.now()) {
+                var prefix = (stateMode === 'offline') ? 'ອອບໄລນ໌ ' : 'ອອນລາຍ ';
+                durEl.textContent = prefix + formatDurationLao(Date.now() - t);
+              }
+            }
+          });
+        }
+      }, 15000);
+    }
+
+    var STICKERS = [];
+    for (var s = 1; s <= 200; s++) {
+      STICKERS.push({
+        id: 'STK_' + s,
+        url: 'https://api.dicebear.com/7.x/fun-emoji/svg?seed=sticker_' + s
+      });
+    }
+
+    function saveSession(user) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(user)); } catch (e) {} }
+    function loadSession() { try { var raw = localStorage.getItem(STORAGE_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
+    function clearSession() { try { localStorage.removeItem(STORAGE_KEY); } catch (e) {} }
+    function saveLocalTheme(themeName) { try { localStorage.setItem(THEME_KEY, themeName || 'default'); } catch (e) {} }
+    function loadLocalTheme() { try { return localStorage.getItem(THEME_KEY) || 'default'; } catch (e) { return 'default'; } }
+    function loadReactionsMap() { try { var raw = localStorage.getItem(REACTIONS_KEY); return raw ? JSON.parse(raw) : {}; } catch (e) { return {}; } }
+    function saveReactionsMap(map) { try { localStorage.setItem(REACTIONS_KEY, JSON.stringify(map || {})); } catch (e) {} }
+
+    function formatTimeShort(ts) {
+      if (!ts) return '';
+      var d = new Date(ts);
+      if (isNaN(d.getTime())) return '';
+      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function escapeHtml(str) {
+      return (str || '').toString()
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function buildFallbackAvatarDataUrl(nameText) {
+      var initials = (nameText || 'U').trim().slice(0, 2).toUpperCase();
+      var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">' +
+        '<rect width="64" height="64" rx="32" fill="#ef4444"/>' +
+        '<text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="system-ui,sans-serif" font-size="24" font-weight="700">' +
+        initials.replace(/&/g, '&amp;').replace(/</g, '&lt;') +
+        '</text></svg>';
+      return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+    }
+
+    function renderMyAvatar(url) {
+      var img = document.getElementById('myAvatar');
+      if (!img) return;
+      var label = (currentUser && (currentUser.displayName || currentUser.username)) || 'VO';
+      var fallbackUrl = buildFallbackAvatarDataUrl(label);
+      img.onerror = function () {
+        this.onerror = null;
+        this.src = fallbackUrl;
+        this.style.display = 'inline-block';
+      };
+      img.src = url || fallbackUrl;
+      img.style.display = 'inline-block';
+    }
+
+    function applyAppearance(appCfg) {
+      var cfg = appCfg || {};
+      var area = document.querySelector('.chat-area');
+      if (!area) return;
+      area.classList.remove('theme-ocean', 'theme-sunset', 'theme-mint', 'theme-dark');
+      var themeVal = cfg.theme || loadLocalTheme() || 'default';
+      if (themeVal && themeVal !== 'default') area.classList.add('theme-' + themeVal);
+      var sel = document.getElementById('themeSelect');
+      if (sel) sel.value = themeVal;
+      saveLocalTheme(themeVal);
+      if (cfg.bgImageUrl) {
+        area.style.backgroundImage = 'url("' + cfg.bgImageUrl.replace(/"/g, '') + '")';
+      } else {
+        area.style.backgroundImage = '';
+      }
+    }
+
+    function toggleAuthMode() {
+      isRegisterMode = !isRegisterMode;
+      document.getElementById('authTitle').textContent = isRegisterMode ? 'ສະໝັກສະມາຊິກ' : 'ເຂົ້າສູ່ລະບົບ';
+      document.getElementById('authSubmitBtn').textContent = isRegisterMode ? 'ສະໝັກສະມາຊິກ' : 'ເຂົ້າສູ່ລະບົບ';
+      document.getElementById('toggleAuthBtn').textContent = isRegisterMode ? 'ມີບັນຊີແລ້ວ? ເຂົ້າສູ່ລະບົບ' : 'ຍັງບໍ່ມີບັນຊີ? ສະໝັກສະມາຊິກ';
+      document.getElementById('displayNameInput').style.display = isRegisterMode ? 'block' : 'none';
+      document.getElementById('authMsg').textContent = '';
+    }
+
+    function handleAuth() {
+      var u = document.getElementById('usernameInput').value;
+      var p = document.getElementById('passwordInput').value;
+      var d = document.getElementById('displayNameInput').value;
+      var msgEl = document.getElementById('authMsg');
+      msgEl.textContent = 'ກຳລັງດຳເນີນການ...';
+
+      if (isRegisterMode) {
+        google.script.run.withSuccessHandler(function (res) {
+          if (!res || !res.ok) {
+            msgEl.textContent = (res && res.message) || 'ສະໝັກບໍ່ສຳເລັດ';
+            return;
+          }
+          enterApp(res.user);
+        }).withFailureHandler(function (err) {
+          msgEl.textContent = err.message || 'ເກີດຂໍ້ຜິດພາດ';
+        }).registerUser(u, p, d);
+      } else {
+        google.script.run.withSuccessHandler(function (res) {
+          if (!res || !res.ok) {
+            msgEl.textContent = (res && res.message) || 'ເຂົ້າສູ່ລະບົບບໍ່ສຳເລັດ';
+            return;
+          }
+          enterApp(res.user);
+        }).withFailureHandler(function (err) {
+          msgEl.textContent = err.message || 'ເກີດຂໍ້ຜິດພາດ';
+        }).loginUser(u, p);
+      }
+    }
+
+    function enterApp(user) {
+      requestPhoneNotificationPermission();
+      currentUser = user;
+      myOnlineSince = getOrInitMyOnlineSince(user.id);
+      startOnlineDurationTicker();
+      saveSession(user);
+
+      document.getElementById('authView').style.display = 'none';
+      var appEl = document.getElementById('appView');
+      appEl.style.display = 'block';
+      appEl.classList.remove('chat-mode');
+      appEl.classList.add('list-mode');
+
+      document.getElementById('myName').textContent = user.displayName;
+      renderMyAvatar(user.avatarUrl);
+      updateDirectPrivacyButtonVisibility();
+
+      var badge = document.getElementById('myRoleBadge');
+      badge.textContent = user.role;
+      badge.className = 'badge ' + (user.role === 'admin' ? 'admin' : '');
+
+      applyAppearance({ theme: loadLocalTheme() });
+
+      try {
+        google.script.run.withSuccessHandler(function (cfg) {
+          applyAppearance(Object.assign({ theme: loadLocalTheme() }, cfg || {}));
+        }).withFailureHandler(function () {}).getUserAppearance(user.id);
+      } catch (e) {}
+
+      try { google.script.run.pingOnline(user.id); } catch (e) {}
+      renderStickerPanel();
+      updateTypingToggleUi();
+      loadFriends();
+      loadGroups();
+      loadMessages();
+      refreshTypingIndicator();
+
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(function () {
+        if (!currentUser || editingMsgId) return;
+        try { google.script.run.pingOnline(currentUser.id); } catch (e) {}
+        loadFriends();
+        loadMessages();
+        refreshTypingIndicator();
+      }, 3000);
+    }
+
+    function logout() {
+      var prevUserId = currentUser && currentUser.id;
+      currentUser = null;
+      clearMyOnlineSince();
+      if (onlineDurationTimer) clearInterval(onlineDurationTimer);
+      clearSession();
+      if (pollTimer) clearInterval(pollTimer);
+      if (prevUserId) {
+        try { google.script.run.setOffline(prevUserId); } catch (e) {}
+      }
+      document.getElementById('appView').style.display = 'none';
+      document.getElementById('authView').style.display = 'block';
+      document.getElementById('authMsg').textContent = '';
+    }
+
+    function handleAvatarSelected(inputEl) {
+      var file = inputEl.files[0];
+      if (!file || !currentUser) return;
+      if (file.size > 3 * 1024 * 1024) {
+        alert('ກະລຸນາເລືອກຮູບພາບຂະໜາດບໍ່ເກີນ 3MB');
+        inputEl.value = '';
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function (e) {
+        var dataUrl = e.target.result;
+        var base64 = dataUrl.split(',')[1];
+        currentUser.avatarUrl = dataUrl;
+        saveSession(currentUser);
+        renderMyAvatar(dataUrl);
+
+        google.script.run.withSuccessHandler(function (res) {
+          if (!res || res.ok === false) {
+            alert((res && res.message) || 'ບັນທຶກຮູບໂປຣໄຟລ໌ໃສ່ເຊີບເວີບໍ່ສຳເລັດ (ສະແດງຮູບໃນເຄື່ອງແລ້ວ)');
+            return;
+          }
+          var finalUrl = (res && res.avatarUrl) ? res.avatarUrl : dataUrl;
+          currentUser.avatarUrl = finalUrl;
+          saveSession(currentUser);
+          renderMyAvatar(finalUrl);
+          alert((res && res.message) || 'ປ່ຽນຮູບໂປຣໄຟລ໌ສຳເລັດ');
+        }).withFailureHandler(function () {
+          alert('ບັນທຶກຮູບໂປຣໄຟລ໌ໃສ່ເຊີບເວີບໍ່ສຳເລັດ (ຮັກສາຮູບໃນເຄື່ອງໄວ້ໃຫ້ແລ້ວ)');
+        }).updateAvatar(currentUser.id, base64, file.type, file.name);
+        inputEl.value = '';
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function openChatScreen() {
+      var appEl = document.getElementById('appView');
+      if (!appEl) return;
+      appEl.classList.remove('list-mode');
+      appEl.classList.add('chat-mode');
+    }
+
+    function backToListScreen() {
+      var appEl = document.getElementById('appView');
+      if (!appEl) return;
+      editingMsgId = null;
+      appEl.classList.remove('chat-mode');
+      appEl.classList.add('list-mode');
+    }
+
+    function selectTarget(id, name) {
+      editingMsgId = null;
+      currentTarget = { id: id, name: name };
+      document.getElementById('chatTitle').textContent = name;
+      document.getElementById('globalRoomBtn').classList.toggle('active', id === 'GLOBAL');
+      updateDirectPrivacyButtonVisibility();
+      if (currentUser && isDirectRoomTarget(currentTarget)) {
+        syncDirectPrivacyFromServer(currentUser.id, currentTarget.id);
+      }
+      openChatScreen();
+      loadFriends();
+      loadGroups();
+      loadMessages(true);
+      refreshTypingIndicator();
+    }
+
+    function onSearchInput() {
+      var q = document.getElementById('searchInput').value;
+      var box = document.getElementById('searchResults');
+      if (!q.trim()) {
+        box.innerHTML = '';
+        return;
+      }
+      google.script.run.withSuccessHandler(function (users) {
+        box.innerHTML = '';
+        (users || []).forEach(function (u) {
+          var div = document.createElement('div');
+          div.className = 'user-item';
+
+          var left = document.createElement('div');
+          left.className = 'user-left';
+          var dot = document.createElement('span');
+          dot.className = 'status-dot ' + (u.isOnline ? 'status-online' : 'status-offline');
+          var img = document.createElement('img');
+          img.className = 'avatar';
+          img.src = u.avatarUrl;
+          var span = document.createElement('span');
+          span.textContent = u.displayName + ' (@' + u.username + ')';
+          left.appendChild(dot);
+          left.appendChild(img);
+          left.appendChild(span);
+          left.addEventListener('click', function () {
+            selectTarget(u.id, '💬 ' + u.displayName);
+          });
+
+          var addBtn = document.createElement('button');
+          addBtn.type = 'button';
+          addBtn.className = 'add-btn';
+          addBtn.textContent = '+ ເພື່ອນ';
+          addBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            google.script.run.withSuccessHandler(function (r) {
+              alert((r && r.message) || 'ສຳເລັດ');
+              loadFriends();
+            }).addFriend(currentUser.id, u.id);
+          });
+
+          div.appendChild(left);
+          div.appendChild(addBtn);
+          box.appendChild(div);
+        });
+      }).searchUsers(q, currentUser.id);
+    }
+
+    function loadFriends() {
+      if (!currentUser) return;
+      google.script.run.withSuccessHandler(function (friends) {
+        var listEl = document.getElementById('friendsList');
+        listEl.innerHTML = '';
+        (friends || []).forEach(function (f) {
+          var roomPriv = getDirectPrivacyLocal(currentUser.id, f.id);
+          var hideOnline = !!roomPriv.hideOnlineStatus;
+
+          var div = document.createElement('div');
+          div.className = 'user-item' + (currentTarget.id === f.id ? ' active' : '');
+          div.setAttribute('data-friend-id', f.id);
+          div.addEventListener('click', function () {
+            selectTarget(f.id, '💬 ' + f.displayName);
+          });
+
+          var left = document.createElement('div');
+          left.className = 'user-left';
+          var dot = document.createElement('span');
+          dot.className = 'status-dot ' + ((!hideOnline && f.isOnline) ? 'status-online' : 'status-offline');
+          dot.title = hideOnline ? 'Private' : (f.isOnline ? 'Online' : 'Offline');
+          var img = document.createElement('img');
+          img.className = 'avatar';
+          img.src = f.avatarUrl;
+          var span = document.createElement('span');
+          span.textContent = f.displayName;
+          left.appendChild(dot);
+          left.appendChild(img);
+          left.appendChild(span);
+
+          div.appendChild(left);
+          if (!hideOnline) {
+            var durText = getFriendOnlineDurationText(f);
+            if (durText) {
+              var durSpan = document.createElement('span');
+              durSpan.className = 'friend-online-dur';
+              durSpan.textContent = durText;
+              if (!f.isOnline) durSpan.style.color = '#6b7280';
+              var rawSince = f.isOnline
+                ? (f.onlineSince || f.loginAt || f.onlineAt)
+                : getFriendOfflineTimestampMs(f);
+              if (rawSince) {
+                var parsedMs = (typeof rawSince === 'number') ? rawSince : new Date(rawSince).getTime();
+                if (!isNaN(parsedMs) && parsedMs > 0) {
+                  div.setAttribute('data-dur-mode', f.isOnline ? 'online' : 'offline');
+                  div.setAttribute('data-dur-since', String(parsedMs));
+                }
+              }
+              div.appendChild(durSpan);
+            }
+          }
+          listEl.appendChild(div);
+        });
+        applyFriendTypingBadges();
+      }).getFriends(currentUser.id);
+    }
+
+    function loadGroups() {
+      if (!currentUser) return;
+      google.script.run.withSuccessHandler(function (groups) {
+        var box = document.getElementById('groupsList');
+        box.innerHTML = '';
+        (groups || []).forEach(function (g) {
+          var div = document.createElement('div');
+          div.className = 'user-item' + (currentTarget.id === g.groupId ? ' active' : '');
+          div.addEventListener('click', function () {
+            selectTarget(g.groupId, '👥 ' + g.groupName);
+          });
+
+          var left = document.createElement('div');
+          left.className = 'user-left';
+          var span = document.createElement('span');
+          span.textContent = '👥 ' + g.groupName;
+          left.appendChild(span);
+
+          div.appendChild(left);
+          box.appendChild(div);
+        });
+      }).getUserGroups(currentUser.id);
+    }
+
+    function openCreateGroupModal() {
+      if (!currentUser) return;
+      document.getElementById('newGroupNameInput').value = '';
+      var cbBox = document.getElementById('groupFriendCheckboxes');
+      cbBox.innerHTML = 'ກຳລັງໂຫຼດລາຍຊື່ເພື່ອນ...';
+      document.getElementById('createGroupModal').style.display = 'flex';
+
+      google.script.run.withSuccessHandler(function (friends) {
+        cbBox.innerHTML = '';
+        if (!friends || !friends.length) {
+          cbBox.innerHTML = '<div style="font-size:12px;color:#65676b;">ຍັງບໍ່ມີເພື່ອນໃນລາຍຊື່</div>';
+          return;
+        }
+        friends.forEach(function (f) {
+          var lbl = document.createElement('label');
+          lbl.style.display = 'flex';
+          lbl.style.alignItems = 'center';
+          lbl.style.gap = '8px';
+          lbl.style.padding = '4px 0';
+          lbl.style.cursor = 'pointer';
+
+          var chk = document.createElement('input');
+          chk.type = 'checkbox';
+          chk.value = f.id;
+          chk.className = 'group-member-chk';
+
+          var txt = document.createElement('span');
+          txt.textContent = f.displayName + ' (@' + f.username + ')';
+
+          lbl.appendChild(chk);
+          lbl.appendChild(txt);
+          cbBox.appendChild(lbl);
+        });
+      }).getFriends(currentUser.id);
+    }
+
+    function submitCreateGroup() {
+      if (!currentUser) return;
+      var name = document.getElementById('newGroupNameInput').value.trim();
+      if (!name) {
+        alert('ກະລຸນາປ້ອນຊື່ກຸ່ມ');
+        return;
+      }
+      var checked = Array.prototype.slice.call(document.querySelectorAll('.group-member-chk:checked'));
+      var memberIds = checked.map(function (el) { return el.value; });
+
+      google.script.run.withSuccessHandler(function (res) {
+        alert((res && res.message) || 'ສຳເລັດ');
+        if (res && res.ok) {
+          document.getElementById('createGroupModal').style.display = 'none';
+          loadGroups();
+          if (res.group && res.group.groupId) {
+            selectTarget(res.group.groupId, '👥 ' + res.group.groupName);
+          }
+        }
+      }).createGroup(name, currentUser.id, memberIds);
+    }
+
+    function renderStickerPanel() {
+      var panel = document.getElementById('stickerPanel');
+      if (panel.dataset.ready === '1') return;
+      panel.dataset.ready = '1';
+
+      STICKERS.forEach(function (st) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sticker-item';
+        btn.title = st.id;
+        var img = document.createElement('img');
+        img.src = st.url;
+        img.loading = 'lazy';
+        btn.appendChild(img);
+        btn.addEventListener('click', function () {
+          sendPayload({ type: 'sticker', content: st.url, fileName: st.id });
+          panel.style.display = 'none';
+        });
+        panel.appendChild(btn);
+      });
+    }
+
+    function toggleStickerPanel() {
+      var panel = document.getElementById('stickerPanel');
+      panel.style.display = (panel.style.display === 'grid') ? 'none' : 'grid';
+    }
+
+    function sendTextMessage() {
+      var input = document.getElementById('msgInput');
+      var text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      sendPayload({ type: 'text', content: text });
+    }
+
+    function handleFileSelected(inputEl, msgType) {
+      var file = inputEl.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function (e) {
+        var base64 = e.target.result.split(',')[1];
+        sendPayload({
+          type: msgType,
+          content: '',
+          fileName: file.name,
+          mimeType: file.type,
+          base64Data: base64
+        });
+        inputEl.value = '';
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function sendLocation() {
+      if (!navigator.geolocation) {
+        alert('Browser ບໍ່ຮອງຮັບ Geolocation');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        var lat = pos.coords.latitude.toFixed(6);
+        var lng = pos.coords.longitude.toFixed(6);
+        var mapsUrl = 'https://www.google.com/maps?q=' + lat + ',' + lng;
+        sendPayload({ type: 'location', content: mapsUrl, fileName: lat + ', ' + lng });
+      }, function () {
+        alert('ບໍ່ສາມາດດຶງໂລເຄຊັນໄດ້');
+      });
+    }
+
+    function getLocalRoomKey(userId, targetId) {
+      return (userId || 'me') + '::' + (targetId || 'GLOBAL');
+    }
+
+    function appendLocalMessage(msgObj) {
+      var key = getLocalRoomKey(currentUser && currentUser.id, currentTarget && currentTarget.id);
+      if (!localFallbackMessages[key]) localFallbackMessages[key] = [];
+      localFallbackMessages[key].push(msgObj);
+      renderMessagesList(localFallbackMessages[key]);
+    }
+
+    function sendPayload(extra) {
+      if (!currentUser) return;
+      if (isDirectRoomTarget(currentTarget)) {
+        var dp = getDirectPrivacyLocal(currentUser.id, currentTarget.id);
+        if (dp.blockMessages) {
+          alert('ທ່ານໄດ້ເປີດ "ປິດການສົ່ງຂໍ້ຄວາມໃນຫ້ອງ 1/1 ນີ້" ໄວ້');
+          return;
+        }
+      }
+
+      var nowIso = new Date().toISOString();
+      var payload = Object.assign({
+        senderId: currentUser.id,
+        senderName: currentUser.displayName || currentUser.username || 'User',
+        senderRole: currentUser.role || 'member',
+        receiverId: currentTarget.id,
+        timestamp: nowIso,
+        sentAt: nowIso
+      }, extra);
+
+      google.script.run.withSuccessHandler(function (res) {
+        if (res && res.ok === false && res.message) {
+          alert(res.message);
+          return;
+        }
+        loadMessages(true);
+      }).withFailureHandler(function () {
+        var expIso = '';
+        if (isDirectRoomTarget(currentTarget)) {
+          var dp2 = getDirectPrivacyLocal(currentUser.id, currentTarget.id);
+          if (dp2.autoDeleteSeconds > 0) {
+            expIso = new Date(Date.now() + dp2.autoDeleteSeconds * 1000).toISOString();
+          }
+        }
+        appendLocalMessage(Object.assign({
+          msgId: 'LOCAL_' + Date.now(),
+          readBy: '',
+          expiresAt: expIso
+        }, payload, {
+          content: payload.content || ((payload.type === 'image' || payload.type === 'file' || payload.type === 'audio') ? (payload.base64Data ? ('data:' + (payload.mimeType || (payload.type === 'audio' ? 'audio/webm' : 'application/octet-stream')) + ';base64,' + payload.base64Data) : '') : '')
+        }));
+        var box = document.getElementById('messagesBox');
+        if (box) box.scrollTop = box.scrollHeight;
+      }).sendMessage(payload);
+    }
+
+    function toDirectDownloadUrl(rawUrl) {
+      if (!rawUrl) return '';
+      var matchD = rawUrl.match(/\/d\/([a-zA-Z0-9_-]+)/);
+      if (matchD && matchD[1]) return 'https://drive.google.com/uc?export=download&id=' + matchD[1];
+      var matchId = rawUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (matchId && matchId[1]) return 'https://drive.google.com/uc?export=download&id=' + matchId[1];
+      return rawUrl;
+    }
+
+    function triggerDownload(url, filename) {
+      var dlUrl = toDirectDownloadUrl(url);
+      if (!dlUrl) return;
+      var a = document.createElement('a');
+      a.href = dlUrl;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      if (filename) a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    function toggleReaction(msgId, emoji) {
+      if (!currentUser || !msgId || !emoji) return;
+      var map = loadReactionsMap();
+      if (!map[msgId]) map[msgId] = {};
+      if (!Array.isArray(map[msgId][emoji])) map[msgId][emoji] = [];
+      var usersList = map[msgId][emoji];
+      var idx = usersList.indexOf(currentUser.id);
+      if (idx >= 0) usersList.splice(idx, 1);
+      else usersList.push(currentUser.id);
+      saveReactionsMap(map);
+      loadMessages();
+    }
+
+    function updateMessageTextLocally(msgId, newText) {
+      var key = getLocalRoomKey(currentUser && currentUser.id, currentTarget && currentTarget.id);
+      var list = localFallbackMessages[key] || [];
+      list.forEach(function (item) {
+        if (item.msgId === msgId) {
+          item.content = newText;
+          item.edited = true;
+          item.editedAt = new Date().toISOString();
+        }
+      });
+    }
+
+    function saveEditedMessage(msgId, newText) {
+      var trimmed = (newText || '').trim();
+      if (!trimmed) {
+        alert('ກະລຸນາປ້ອນຂໍ້ຄວາມ');
+        return;
+      }
+      editingMsgId = null;
+      updateMessageTextLocally(msgId, trimmed);
+      try {
+        google.script.run.withSuccessHandler(function () { loadMessages(); })
+          .withFailureHandler(function () { loadMessages(); })
+          .editMessage(msgId, currentUser.id, trimmed);
+      } catch (e) {
+        loadMessages();
+      }
+    }
+
+    function loadMessages(forceScrollToBottom) {
+      if (!currentUser) return;
+      var readNowIso = new Date().toISOString();
+      try { google.script.run.markMessagesAsRead(currentUser.id, currentTarget.id); } catch (e) {}
+      var activeRoomSnapshot = { id: currentTarget.id, name: currentTarget.name };
+      google.script.run.withSuccessHandler(function (msgs) {
+        var serverList = Array.isArray(msgs) ? msgs : [];
+        var key = getLocalRoomKey(currentUser.id, activeRoomSnapshot.id);
+        var localList = localFallbackMessages[key] || [];
+        var combined = serverList.concat(localList);
+        processIncomingMessageAlerts(combined, activeRoomSnapshot);
+        renderMessagesList(combined, readNowIso, !!forceScrollToBottom);
+      }).withFailureHandler(function () {
+        var key = getLocalRoomKey(currentUser.id, currentTarget.id);
+        var localList = localFallbackMessages[key] || [];
+        if (localList.length) {
+          renderMessagesList(localList, readNowIso, !!forceScrollToBottom);
+          return;
+        }
+        var box = document.getElementById('messagesBox');
+        if (box && !box.innerHTML.trim()) {
+          box.innerHTML = '<div style="text-align:center;color:#65676b;font-size:13px;margin-top:20px;">ຍັງບໍ່ມີຂໍ້ຄວາມ ຫຼື ກຳລັງເຊື່ອມຕໍ່ຫາເຊີບເວີ...</div>';
+        }
+      }).getMessages(currentUser.id, currentTarget.id);
+    }
+
+    function renderMessagesList(msgs, fallbackReadTimeIso, forceScrollToBottom) {
+      if (!currentUser) return;
+      var box = document.getElementById('messagesBox');
+      box.innerHTML = '';
+      var reactionsMap = loadReactionsMap();
+      var nowMs = Date.now();
+      var hideRead = isDirectRoom && getDirectPrivacyLocal(currentUser.id, currentTarget.id).hideReadReceipts;
+
+      var isDirectRoom = isDirectRoomTarget(currentTarget);
+      (msgs || []).forEach(function (m, idx) {
+        if (isDirectRoom && m.expiresAt) {
+          var expMs = new Date(m.expiresAt).getTime();
+          if (!isNaN(expMs) && expMs <= nowMs) return;
+        }
+
+        var msgKey = m.msgId || ('MSG_IDX_' + idx);
+        var isMine = (m.senderId === currentUser.id);
+        var div = document.createElement('div');
+        div.className = 'msg' + (isMine ? ' mine' : '');
+
+        var canDelete = (currentUser.role === 'admin' || isMine);
+        var canEdit = isMine && (m.type === 'text');
+        var isEditingThis = (editingMsgId === msgKey);
+
+        var bodyHtml = '';
+        if (m.type === 'text') {
+          if (isEditingThis) {
+            bodyHtml =
+              '<div class="edit-box">' +
+                '<input type="text" class="edit-input" value="' + escapeHtml(m.content) + '" />' +
+                '<button type="button" class="edit-save-btn">ບັນທຶກ</button>' +
+                '<button type="button" class="edit-cancel-btn">ຍົກເລີກ</button>' +
+              '</div>';
+          } else {
+            var editedTag = m.edited ? ' <span style="font-size:10.5px;opacity:0.75;">(ແກ້ໄຂແລ້ວ)</span>' : '';
+            bodyHtml = '<div>' + escapeHtml(m.content) + editedTag + '</div>';
+          }
+        } else if (m.type === 'sticker') {
+          bodyHtml = '<img class="sticker-img" src="' + escapeHtml(m.content) + '" alt="sticker" />';
+        } else if (m.type === 'image') {
+          bodyHtml = '<img class="chat-img" src="' + escapeHtml(m.content) + '" alt="' + escapeHtml(m.fileName) + '" />';
+        } else if (m.type === 'file') {
+          bodyHtml =
+            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+              '<a href="' + escapeHtml(m.content) + '" target="_blank" style="color:inherit;text-decoration:underline;">📎 ' + escapeHtml(m.fileName || 'ເປີດໄຟລ໌') + '</a>' +
+              '<button type="button" class="del-btn dl-msg-btn" data-url="' + escapeHtml(m.content) + '" data-name="' + escapeHtml(m.fileName || 'file') + '">⬇️ ດາວໂຫຼດ</button>' +
+            '</div>';
+        } else if (m.type === 'location') {
+          bodyHtml = '<a href="' + escapeHtml(m.content) + '" target="_blank" style="color:inherit;text-decoration:underline;">📍 ໂລເຄຊັນ: ' + escapeHtml(m.fileName || 'ເປີດແຜນທີ່') + '</a>';
+        } else if (m.type === 'audio') {
+          var rawAudioSrc = m.content || '';
+          var isInlineAudio = /^data:audio\//i.test(rawAudioSrc) || /^blob:/i.test(rawAudioSrc);
+          var initialAudioSrc = isInlineAudio ? rawAudioSrc : '';
+          bodyHtml =
+            '<div class="voice-msg-box" data-audio-src="' + escapeHtml(rawAudioSrc) + '">' +
+              '<audio controls preload="metadata" src="' + escapeHtml(initialAudioSrc) + '" style="max-width:240px;height:36px;display:block;margin-top:4px;"></audio>' +
+              '<div class="voice-status-note" style="font-size:11px;opacity:0.8;margin-top:3px;">' +
+                (isInlineAudio ? '🎙️ ຂໍ້ຄວາມສຽງ' : '⏳ ກຳລັງໂຫຼດສຽງ...') +
+              '</div>' +
+            '</div>';
+        }
+
+        var msgReacts = reactionsMap[msgKey] || {};
+        var reactButtonsHtml = REACTION_EMOJIS.map(function (emo) {
+          var list = Array.isArray(msgReacts[emo]) ? msgReacts[emo] : [];
+          var activeCls = (list.indexOf(currentUser.id) >= 0) ? ' active' : '';
+          var countText = list.length > 0 ? (' ' + list.length) : '';
+          return '<button type="button" class="reaction-btn' + activeCls + '" data-emoji="' + emo + '" title="ສະແດງຄວາມຮູ້ສຶກ ' + emo + '">' + emo + countText + '</button>';
+        }).join('');
+
+        var sentClock = formatTimeShort(m.sentAt || m.timestamp);
+        var readList = (m.readBy || '').split(',').filter(function (id) { return id && id !== m.senderId; });
+        var readClock = formatTimeShort(m.readAt || (readList.length > 0 ? (m.updatedAt || fallbackReadTimeIso) : ''));
+
+        var statusPart = '';
+        if (isMine) {
+          if (hideRead) {
+            statusPart = '✓ ສົ່ງແລ້ວ';
+          } else if (readList.length > 0 || readClock) {
+            statusPart = '✓✓ ອ່ານແລ້ວ' + (readClock ? (' ' + readClock) : '');
+          } else {
+            statusPart = '✓ ສົ່ງແລ້ວ';
+          }
+        }
+
+        var footerHtml =
+          '<div class="msg-footer">' +
+            '<span>ສົ່ງ: ' + escapeHtml(sentClock || 'ມື້ກີ້ນີ້') + '</span>' +
+            (isMine ? '<span>' + escapeHtml(statusPart) + '</span>' : '') +
+          '</div>';
+
+        div.innerHTML =
+          '<div class="msg-meta">' +
+            '<span>' + escapeHtml(m.senderName || m.senderId) + ' [' + escapeHtml(m.senderRole || 'user') + ']</span>' +
+            '<span class="msg-actions-inline">' +
+              (canEdit ? '<button type="button" class="del-btn edit-msg-btn">ແກ້ໄຂ</button>' : '') +
+              (canDelete ? '<button type="button" class="del-btn del-msg-btn" data-msgid="' + escapeHtml(msgKey) + '">ລຶບ</button>' : '') +
+            '</span>' +
+          '</div>' +
+          bodyHtml +
+          '<div class="reaction-bar">' + reactButtonsHtml + '</div>' +
+          footerHtml;
+
+        var editBtn = div.querySelector('.edit-msg-btn');
+        if (editBtn) {
+          editBtn.addEventListener('click', function () {
+            editingMsgId = msgKey;
+            loadMessages();
+          });
+        }
+
+        var saveEditBtn = div.querySelector('.edit-save-btn');
+        if (saveEditBtn) {
+          saveEditBtn.addEventListener('click', function () {
+            var inp = div.querySelector('.edit-input');
+            saveEditedMessage(msgKey, inp ? inp.value : '');
+          });
+        }
+
+        var cancelEditBtn = div.querySelector('.edit-cancel-btn');
+        if (cancelEditBtn) {
+          cancelEditBtn.addEventListener('click', function () {
+            editingMsgId = null;
+            loadMessages();
+          });
+        }
+
+        var delBtn = div.querySelector('.del-msg-btn');
+        if (delBtn) {
+          delBtn.addEventListener('click', function () {
+            onDeleteMessage(this.getAttribute('data-msgid'));
+          });
+        }
+
+        div.querySelectorAll('.reaction-btn').forEach(function (rBtn) {
+          rBtn.addEventListener('click', function () {
+            toggleReaction(msgKey, this.getAttribute('data-emoji'));
+          });
+        });
+
+        div.querySelectorAll('.dl-msg-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            triggerDownload(this.getAttribute('data-url'), this.getAttribute('data-name'));
+          });
+        });
+
+        var voiceBox = div.querySelector('.voice-msg-box');
+        if (voiceBox) {
+          (function (vBox) {
+            var srcUrl = vBox.getAttribute('data-audio-src') || '';
+            var audEl = vBox.querySelector('audio');
+            var noteEl = vBox.querySelector('.voice-status-note');
+            if (!audEl) return;
+            if (/^(data:audio\/|blob:)/i.test(srcUrl)) {
+              audEl.src = srcUrl;
+              if (noteEl) noteEl.textContent = '🎙️ ຂໍ້ຄວາມສຽງ';
+              return;
+            }
+            if (!srcUrl) {
+              if (noteEl) noteEl.textContent = '⚠️ ບໍ່ພົບໄຟລ໌ສຽງ';
+              return;
+            }
+            try {
+              google.script.run.withSuccessHandler(function (res) {
+                if (res && res.ok && res.base64Data) {
+                  var mime = res.mimeType || 'audio/webm';
+                  audEl.src = 'data:' + mime + ';base64,' + res.base64Data;
+                  if (noteEl) noteEl.textContent = '🎙️ ພ້ອມຫຼິ້ນ';
+                } else {
+                  audEl.src = toDirectDownloadUrl(srcUrl);
+                  if (noteEl) noteEl.textContent = '🎙️ ຂໍ້ຄວາມສຽງ';
+                }
+              }).withFailureHandler(function () {
+                audEl.src = toDirectDownloadUrl(srcUrl);
+                if (noteEl) noteEl.textContent = '🎙️ ຂໍ້ຄວາມສຽງ';
+              }).getAudioStreamData(srcUrl);
+            } catch (e) {
+              audEl.src = toDirectDownloadUrl(srcUrl);
+            }
+          })(voiceBox);
+        }
+
+        box.appendChild(div);
+      });
+
+      var shouldScrollBottom = false;
+      if (forceScrollToBottom) {
+        shouldScrollBottom = true;
+      } else if (!editingMsgId) {
+        var distanceFromBottom = box.scrollHeight - box.scrollTop - box.clientHeight;
+        shouldScrollBottom = (distanceFromBottom <= 140);
+      }
+
+      if (shouldScrollBottom) box.scrollTop = box.scrollHeight;
+    }
+
+    function onDeleteMessage(msgId) {
+      if (!confirm('ຕ້ອງການລຶບຂໍ້ຄວາມນີ້ແທ້ບໍ່?')) return;
+      var key = getLocalRoomKey(currentUser && currentUser.id, currentTarget && currentTarget.id);
+      if (localFallbackMessages[key]) {
+        localFallbackMessages[key] = localFallbackMessages[key].filter(function (item) {
+          return item.msgId !== msgId;
+        });
+      }
+      google.script.run.withSuccessHandler(function () { loadMessages(); })
+        .withFailureHandler(function () { loadMessages(); })
+        .deleteMessage(msgId, currentUser.id, currentUser.role);
+    }
+
+    function openPrivacyModal() {
+      if (!currentUser) return;
+      google.script.run.withSuccessHandler(function (s) {
+        document.getElementById('privAllowSearch').checked = !!(s && s.allowSearch);
+        document.getElementById('privAllowLocation').checked = !!(s && s.allowLocation);
+        document.getElementById('privDmPolicy').value = (s && s.dmPolicy) || 'everyone';
+        document.getElementById('privacyModal').style.display = 'flex';
+      }).getPrivacySettings(currentUser.id);
+    }
+
+    function closePrivacyModal() {
+      document.getElementById('privacyModal').style.display = 'none';
+    }
+
+    function savePrivacy() {
+      if (!currentUser) return;
+      var payload = {
+        allowSearch: document.getElementById('privAllowSearch').checked,
+        allowLocation: document.getElementById('privAllowLocation').checked,
+        dmPolicy: document.getElementById('privDmPolicy').value
+      };
+      google.script.run.withSuccessHandler(function (res) {
+        alert((res && res.message) || 'ບັນທຶກແລ້ວ');
+        if (res && res.ok) closePrivacyModal();
+      }).savePrivacySettings(currentUser.id, payload);
+    }
+
+    function bindEvent(id, eventName, handler) {
+      var el = document.getElementById(id);
+      if (el) el.addEventListener(eventName, handler);
+    }
+
+    bindEvent('authSubmitBtn', 'click', handleAuth);
+    bindEvent('toggleAuthBtn', 'click', toggleAuthMode);
+    bindEvent('logoutBtn', 'click', logout);
+    bindEvent('avatarPickBtn', 'click', function () {
+      var inp = document.getElementById('avatarInput');
+      if (inp) inp.click();
+    });
+    bindEvent('avatarInput', 'change', function () { handleAvatarSelected(this); });
+    bindEvent('privacyBtn', 'click', openPrivacyModal);
+    bindEvent('closePrivacyBtn', 'click', closePrivacyModal);
+    bindEvent('savePrivacyBtn', 'click', savePrivacy);
+    bindEvent('directPrivacyBtn', 'click', openDirectPrivacyModal);
+    bindEvent('closeDirectPrivacyBtn', 'click', closeDirectPrivacyModal);
+    bindEvent('saveDirectPrivacyBtn', 'click', saveDirectPrivacy);
+    bindEvent('openCreateGroupBtn', 'click', openCreateGroupModal);
+    bindEvent('closeCreateGroupBtn', 'click', function () {
+      var m = document.getElementById('createGroupModal');
+      if (m) m.style.display = 'none';
+    });
+    bindEvent('confirmCreateGroupBtn', 'click', submitCreateGroup);
+    bindEvent('themeSelect', 'change', function () {
+      applyAppearance({ theme: this.value });
+      if (currentUser) {
+        try { google.script.run.saveUserTheme(currentUser.id, this.value); } catch (e) {}
+      }
+    });
+    bindEvent('searchInput', 'input', onSearchInput);
+    bindEvent('backToListBtn', 'click', backToListScreen);
+    bindEvent('globalRoomBtn', 'click', function () {
+      selectTarget('GLOBAL', '🌐 ຫ້ອງແຊັດລວມ (Global)');
+    });
+    bindEvent('stickerToggleBtn', 'click', toggleStickerPanel);
+    bindEvent('imgPickBtn', 'click', function () {
+      var inp = document.getElementById('imageInput');
+      if (inp) inp.click();
+    });
+    bindEvent('filePickBtn', 'click', function () {
+      var inp = document.getElementById('fileInput');
+      if (inp) inp.click();
+    });
+    bindEvent('imageInput', 'change', function () { handleFileSelected(this, 'image'); });
+    bindEvent('fileInput', 'change', function () { handleFileSelected(this, 'file'); });
+    bindEvent('locSendBtn', 'click', sendLocation);
+    bindEvent('sendMsgBtn', 'click', sendTextMessage);
+    bindEvent('typingToggleBtn', 'click', function () {
+      typingEnabledByMe = !typingEnabledByMe;
+      updateTypingToggleUi();
+      if (!typingEnabledByMe) stopTypingActivity();
+    });
+    bindEvent('msgInput', 'input', function () {
+      if (this.value && this.value.trim()) notifyTypingActivity();
+      else stopTypingActivity();
+    });
+    bindEvent('msgInput', 'keydown', function (e) {
+      if (e.key === 'Enter') {
+        stopTypingActivity();
+        sendTextMessage();
+      }
+    });
+    
+    var mediaRecorderRef = null;
+    var audioChunksRef = [];
+    var isRecordingVoice = false;
+
+    function pickSupportedAudioMimeType() {
+      if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) return '';
+      var candidates = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/mp4',
+        'audio/ogg;codecs=opus',
+        'audio/wav'
+      ];
+      for (var i = 0; i < candidates.length; i++) {
+        if (MediaRecorder.isTypeSupported(candidates[i])) return candidates[i];
+      }
+      return '';
+    }
+
+    function toggleVoiceRecording() {
+      var btn = document.getElementById('voiceRecordBtn');
+      var statusEl = document.getElementById('voiceRecordStatus');
+      if (isRecordingVoice && mediaRecorderRef) {
+        try { mediaRecorderRef.stop(); } catch (e) {}
+        isRecordingVoice = false;
+        if (btn) btn.textContent = '🎙️ ຂໍ້ຄວາມສຽງ';
+        if (statusEl) statusEl.style.display = 'none';
+        return;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+        alert('Browser ນີ້ບໍ່ຮອງຮັບການບັນທຶກສຽງ');
+        return;
+      }
+
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+        audioChunksRef = [];
+        var chosenMime = pickSupportedAudioMimeType();
+        var options = chosenMime ? { mimeType: chosenMime } : undefined;
+        var recorder = new MediaRecorder(stream, options);
+        mediaRecorderRef = recorder;
+        isRecordingVoice = true;
+
+        if (btn) btn.textContent = '⏹️ ຢຸດ ແລະ ສົ່ງ';
+        if (statusEl) statusEl.style.display = 'inline';
+
+        recorder.ondataavailable = function (ev) {
+          if (ev.data && ev.data.size > 0) {
+            audioChunksRef.push(ev.data);
+          }
+        };
+
+        recorder.onstop = function () {
+          try {
+            stream.getTracks().forEach(function (t) { t.stop(); });
+          } catch (e) {}
+          var finalMime = recorder.mimeType || chosenMime || 'audio/webm';
+          var blob = new Blob(audioChunksRef, { type: finalMime });
+          audioChunksRef = [];
+          if (!blob || blob.size === 0) return;
+
+          var reader = new FileReader();
+          reader.onload = function (ev) {
+            var dataUrl = ev.target.result || '';
+            var base64 = (dataUrl.split(',')[1]) || '';
+            var ext = finalMime.indexOf('mp4') !== -1 ? 'mp4' : (finalMime.indexOf('ogg') !== -1 ? 'ogg' : 'webm');
+            sendPayload({
+              type: 'audio',
+              content: dataUrl,
+              fileName: 'voice_' + Date.now() + '.' + ext,
+              mimeType: finalMime,
+              base64Data: base64
+            });
+          };
+          reader.readAsDataURL(blob);
+        };
+
+        recorder.start();
+      }).catch(function () {
+        alert('ບໍ່ສາມາດເຂົ້າເຖິງໄມໂຄຣໂຟນໄດ້ ກະລຸນາອະນຸຍາດສິດການໃຊ້ໄມ');
+      });
+    }
+
+    bindEvent('voiceRecordBtn', 'click', toggleVoiceRecording);
+
+    installScreenshotProtection();
+
+    bindEvent('incomingCloseBtn', 'click', hideInAppOverlayAlert);
+    bindEvent('incomingOpenBtn', 'click', function () {
+      hideInAppOverlayAlert();
+      if (pendingAlertTarget && pendingAlertTarget.id) {
+        selectTarget(pendingAlertTarget.id, pendingAlertTarget.name);
+      }
+    });
+    bindEvent('incomingOverlayMain', 'click', function () {
+      hideInAppOverlayAlert();
+      if (pendingAlertTarget && pendingAlertTarget.id) {
+        selectTarget(pendingAlertTarget.id, pendingAlertTarget.name);
+      }
+    });
+    document.addEventListener('pointerdown', function () {
+      unlockNotificationAudio();
+      requestPhoneNotificationPermission();
+    }, { passive: true });
+
+    (function restoreSessionOnLoad() {
+      var savedUser = loadSession();
+      if (savedUser && savedUser.id) enterApp(savedUser);
+    })();
+  </script>
+</body>
+</html>
