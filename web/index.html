@@ -1,5 +1,3 @@
-
-
 <!DOCTYPE html>
 <html>
 <head>
@@ -27,7 +25,7 @@
     .btn-secondary { background: #e4e6eb; color: #050505; margin-top: 8px; }
     .btn-secondary:hover { background: #d8dadf; }
 
-    .app { display: none; height: 100dvh; width: 100vw; overflow: hidden; }
+    .app { display: none; height: 100dvh; width: 100vw; overflow: hidden; position: relative; }
     .app.list-mode .sidebar { display: flex; width: 100%; height: 100dvh; border-right: none; }
     .app.list-mode .chat-area { display: none; }
     .app.chat-mode .sidebar { display: none; }
@@ -237,7 +235,46 @@
     .no-screenshot-shield img, .no-screenshot-shield a {
       -webkit-user-drag: none; -webkit-touch-callout: none;
     }
-    .privacy-blur-active .messages, .privacy-blur-active .sidebar { filter: blur(16px); transition: filter 0.1s ease; }
+
+    /* ມ່ານປິດໜ້າຈໍທັນທີ (Solid Privacy Curtain) ບໍ່ໃຫ້ເຫັນເນື້ອຫາເວລາແຄັບ/ອອກຈາກໜ້າ */
+    .privacy-curtain {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      background: #0b0f19;
+      color: #ffffff;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      gap: 10px;
+    }
+    .privacy-curtain.active {
+      display: flex;
+    }
+    .privacy-curtain-icon {
+      font-size: 40px;
+      line-height: 1;
+    }
+    .privacy-curtain-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: #f9fafb;
+    }
+    .privacy-curtain-sub {
+      font-size: 13px;
+      color: #9ca3af;
+      max-width: 320px;
+    }
+
+    .privacy-blur-active .messages, .privacy-blur-active .sidebar {
+      filter: blur(22px) brightness(0.45);
+      opacity: 0.25;
+      transition: none;
+    }
+
     .online-duration-pill { font-size: 11px; color: #15803d; background: #dcfce7; padding: 2px 7px; border-radius: 999px; font-weight: 600; white-space: nowrap; }
     .friend-online-dur { font-size: 10.5px; color: #16a34a; font-weight: 600; flex-shrink: 0; }
     .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; padding: 12px; z-index: 99; }
@@ -262,6 +299,12 @@
   </style>
 </head>
 <body>
+
+  <div id="privacyCurtain" class="privacy-curtain" aria-hidden="true">
+    <div class="privacy-curtain-icon">🛡️</div>
+    <div id="privacyCurtainTitle" class="privacy-curtain-title">ປ້ອງກັນການແຄັບໜ້າຈໍ</div>
+    <div id="privacyCurtainSub" class="privacy-curtain-sub">ເນື້ອຫາແຊັດຖືກປິດໄວ້ເພື່ອຄວາມເປັນສ່ວນຕົວ</div>
+  </div>
 
   <div id="incomingOverlay" class="incoming-overlay" role="alert" aria-live="assertive">
     <div id="incomingOverlayMain" class="incoming-overlay-main">
@@ -385,7 +428,7 @@
 
         <label style="display:flex;align-items:center;gap:8px;margin:10px 0;cursor:pointer;">
           <input type="checkbox" id="privAntiScreenshot" checked />
-          <span>🛡️ ເປີດລະບົບປ້ອງກັນ ແລະ ເບລີ່ໜ້າຈໍເມື່ອແຄັບ/ອອກຈາກໜ້າ</span>
+          <span>🛡️ ເປີດລະບົບປ້ອງກັນ ແລະ ປິດໜ້າຈໍທັນທີເມື່ອແຄັບ/ອອກຈາກໜ້າ</span>
         </label>
 
         <div style="margin:12px 0;">
@@ -972,6 +1015,20 @@
       }
     }
 
+    function setPrivacyCurtain(show, titleText, subText) {
+      var curtain = document.getElementById('privacyCurtain');
+      var titleEl = document.getElementById('privacyCurtainTitle');
+      var subEl = document.getElementById('privacyCurtainSub');
+      if (!curtain) return;
+      if (show && antiScreenshotEnabled) {
+        if (titleEl && titleText) titleEl.textContent = titleText;
+        if (subEl && subText) subEl.textContent = subText;
+        curtain.classList.add('active');
+      } else {
+        curtain.classList.remove('active');
+      }
+    }
+
     function setAntiScreenshotEnabled(enabled) {
       antiScreenshotEnabled = !!enabled;
       try { localStorage.setItem(ANTI_SCREENSHOT_KEY, antiScreenshotEnabled ? '1' : '0'); } catch (e) {}
@@ -982,6 +1039,7 @@
       } else {
         appEl.classList.remove('no-screenshot-shield');
         appEl.classList.remove('privacy-blur-active');
+        setPrivacyCurtain(false);
       }
     }
 
@@ -989,17 +1047,17 @@
       if (!antiScreenshotEnabled) return;
       var appEl = document.getElementById('appView');
       if (appEl) appEl.classList.add('privacy-blur-active');
-      if (reasonText) {
-        showInAppOverlayAlert(
-          '🛡️ ປ້ອງກັນການແຄັບໜ້າຈໍ',
-          reasonText,
-          currentTarget && currentTarget.id,
-          currentTarget && currentTarget.name
-        );
-      }
+      setPrivacyCurtain(
+        true,
+        '🛡️ ປ້ອງກັນການແຄັບໜ້າຈໍ',
+        reasonText || 'ລະບົບບໍ່ອະນຸຍາດໃຫ້ແຄັບໜ້າຈໍຂໍ້ຄວາມແຊັດ'
+      );
       if (screenshotGuardTimer) clearTimeout(screenshotGuardTimer);
       screenshotGuardTimer = setTimeout(function () {
-        if (appEl && !document.hidden) appEl.classList.remove('privacy-blur-active');
+        if (!document.hidden && document.hasFocus()) {
+          if (appEl) appEl.classList.remove('privacy-blur-active');
+          setPrivacyCurtain(false);
+        }
       }, 2500);
     }
 
@@ -1061,27 +1119,37 @@
       document.addEventListener('visibilitychange', function () {
         if (!antiScreenshotEnabled) return;
         var appEl = document.getElementById('appView');
-        if (!appEl) return;
+        if (!appEl || !currentUser) return;
         if (document.hidden) {
           appEl.classList.add('privacy-blur-active');
+          setPrivacyCurtain(true, '🛡️ ປ້ອງກັນການແຄັບໜ້າຈໍ', 'ປິດເນື້ອຫາຂະນະອອກຈາກໜ້າແອັບ');
         } else {
           setTimeout(function () {
-            if (!document.hidden) appEl.classList.remove('privacy-blur-active');
-          }, 350);
+            if (!document.hidden && document.hasFocus()) {
+              appEl.classList.remove('privacy-blur-active');
+              setPrivacyCurtain(false);
+            }
+          }, 300);
         }
       });
 
       window.addEventListener('blur', function () {
         if (!antiScreenshotEnabled) return;
         var appEl = document.getElementById('appView');
-        if (appEl && currentUser) appEl.classList.add('privacy-blur-active');
+        if (appEl && currentUser) {
+          appEl.classList.add('privacy-blur-active');
+          setPrivacyCurtain(true, '🛡️ ປ້ອງກັນການແຄັບໜ້າຈໍ', 'ກຳລັງປິດເນື້ອຫາຊົ່ວຄາວເພື່ອຄວາມເປັນສ່ວນຕົວ');
+        }
       });
 
       window.addEventListener('focus', function () {
         var appEl = document.getElementById('appView');
-        if (appEl) {
-          setTimeout(function () { appEl.classList.remove('privacy-blur-active'); }, 250);
-        }
+        setTimeout(function () {
+          if (!document.hidden && document.hasFocus()) {
+            if (appEl) appEl.classList.remove('privacy-blur-active');
+            setPrivacyCurtain(false);
+          }
+        }, 250);
       });
     }
 
