@@ -1,5 +1,6 @@
 import android.os.Bundle;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -13,7 +14,6 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // ບລັອກການແຄັບໜ້າຈໍ (Screenshot) ແລະ Screen Recording ໃນລະດັບລະບົບ Android
         setScreenshotProtection(true);
 
         setContentView(R.layout.activity_main);
@@ -24,8 +24,22 @@ public class MainActivity extends AppCompatActivity {
         settings.setDomStorageEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
 
+        webView.addJavascriptInterface(new WebAppPrivacyBridge(), "AndroidPrivacy");
+
         webView.setWebViewClient(new WebViewClient());
         webView.loadUrl("https://your-web-app-url.example.com");
+    }
+
+    public class WebAppPrivacyBridge {
+        @JavascriptInterface
+        public void setSecureScreen(final boolean enabled) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    setScreenshotProtection(enabled);
+                }
+            });
+        }
     }
 
     public void setScreenshotProtection(boolean enabled) {
